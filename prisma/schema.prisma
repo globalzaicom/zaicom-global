@@ -1,16 +1,21 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
 }
 
+// Prisma 7: the connection URL lives in prisma.config.ts.
+// On Prisma 6 or older, add:  url = env("DATABASE_URL")
 datasource db {
   provider = "postgresql"
 }
+
+// ─────────────────────────────────────────────
+// AUTH (Better Auth) — keep in sync with `npx @better-auth/cli generate`
+// Only the relation fields to our own tables were touched here.
+// ─────────────────────────────────────────────
 
 model User {
   id               String      @id
@@ -30,6 +35,13 @@ model User {
   sessions         Session[]
   accounts         Account[]
   twofactors       TwoFactor[]
+
+  // App relations
+  userOrders        Order[]              @relation("UserOrders")
+  merchantOrders    Order[]              @relation("MerchantOrders")
+  payments          Payment[]
+  uploadedDocuments Document[]
+  statusChanges     OrderStatusHistory[] @relation("StatusChangedBy")
 
   @@unique([email])
   @@unique([username])
@@ -98,4 +110,321 @@ model TwoFactor {
   @@index([secret])
   @@index([userId])
   @@map("twoFactor")
+}
+
+// ─────────────────────────────────────────────
+// CATALOG
+// App tables use snake_case plural names (avoids the reserved words "order" / "user"
+// in our own tables). Column names stay camelCase everywhere, matching Better Auth.
+// ─────────────────────────────────────────────
+
+model Category {
+  id          String     @id @default(uuid())
+  slug        String     @unique // used in URLs, e.g. "gst-registration"
+  name        String
+  description String?
+  parentId    String?
+  // Restrict: you can't delete a category that still has sub-categories
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children    Category[] @relation("CategoryTree")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  services    Service[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Service {
+  id          String    @id @default(uuid())
+  name        String
+  slug        String    @unique // used in URLs, e.g. "gst-registration"
+  description String?
+  // false = hidden from the catalog but old orders keep working (retire instead of delete)
+  isActive    Boolean   @default(true)
+  categoryId  String?
+  // SetNull: deleting a category must never delete services (and their orders)
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  prices               Price[]
+  orders               Order[]
+  documentRequirements DocumentRequirement[]
+
+  @@index([categoryId])
+  @@index([isActive])
+  @@map("services")
+}
+
+model DocumentRequirement {
+  id          String   @id @default(uuid())
+  serviceId   String
+  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  mimeType    String
+  isRequired  Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([serviceId])
+  @@map("document_requirements")
+}
+
+enum CommType {
+  PERCENTAGE
+  FIXED
+}
+
+// Never edit a price after creation. To change it: insert a new Price row and
+// set the old one to isActive = false. Old orders are safe because Order keeps its own snapshot.
+model Price {
+  id        String  @id @default(uuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  // amount     = the base price the merchant/service charges
+  // commType   = how our commission is applied
+  // commValue  = the commission number: 10 means 10% if PERCENTAGE, or ₹10 if FIXED
+  // finalPrice = what the customer pays (amount + commission). Calculate it in ONE
+  //              place in code when creating the row, never by hand.
+  amount     Decimal  @db.Decimal(10, 2)
+  commType   CommType
+  commValue  Decimal  @db.Decimal(10, 2)
+  finalPrice Decimal  @db.Decimal(10, 2)
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+
+  // Fast lookup of the active price for a service.
+  // To guarantee only ONE active price per service, add this in a raw SQL migration
+  // (Prisma can't express partial indexes). Quotes matter because columns are camelCase:
+  //   CREATE UNIQUE INDEX price_one_active_per_service ON "prices" ("serviceId") WHERE "isActive" = true;
+  @@index([serviceId, isActive])
+  @@map("prices")
+}
+
+// ─────────────────────────────────────────────
+// ORDERS
+// ─────────────────────────────────────────────
+
+// A plain enum instead of a Status table: type-safe, no seeding, no string lookups.
+// Need a new status? Add it here and run a migration.
+enum OrderState {
+  PLACED
+  PAID
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Order {
+  id          String @id @default(uuid())
+  // Human-friendly number for customers and support. Show it as e.g. `ORD-${orderNumber}`.
+  orderNumber Int    @unique @default(autoincrement())
+
+  userId     String
+  // Restrict: a user with orders can't be hard-deleted (use `banned` / soft delete instead)
+  user       User    @relation("UserOrders", fields: [userId], references: [id], onDelete: Restrict)
+  // App-level check needed: this should only point at a user with the merchant role.
+  merchantId String?
+  // SetNull: removing a merchant keeps the customer's order
+  merchant   User?   @relation("MerchantOrders", fields: [merchantId], references: [id], onDelete: SetNull)
+  serviceId  String
+  service    Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  priceId    String
+  price      Price   @relation(fields: [priceId], references: [id], onDelete: Restrict)
+
+  // Money snapshot taken at order time. Stays correct even if prices change later.
+  // amount = baseAmount + commissionAmount
+  baseAmount       Decimal @db.Decimal(10, 2) // merchant's share
+  commissionAmount Decimal @db.Decimal(10, 2) // our cut
+  amount           Decimal @db.Decimal(10, 2) // what the customer paid
+
+  // Current status stored directly on the order (fast reads).
+  // Full history lives in OrderStatusHistory. Update both inside ONE prisma.$transaction.
+  status OrderState @default(PLACED)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payments   Payment[]
+  history    OrderStatusHistory[]
+  documents  OrderDocument[]
+  checkoutId String @unique
+  checkout   CheckoutDetail       @relation(fields: [checkoutId], references: [id],onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([merchantId, createdAt])
+  @@index([serviceId])
+  @@index([priceId])
+  @@index([status, createdAt])
+  @@map("orders")
+}
+
+// History of every status change for an order (audit trail)
+model OrderStatusHistory {
+  id          String     @id @default(uuid())
+  orderId     String
+  order       Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status      OrderState
+  // Who made the change (customer, merchant or admin). Null = system / webhook.
+  changedById String?
+  changedBy   User?      @relation("StatusChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+  note        String?
+  // Optional proof file for THIS status change (e.g. the completion certificate).
+  // Use OrderDocument for files that belong to the order as a whole.
+  documentId  String?
+  document    Document?  @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([changedById])
+  @@index([documentId])
+  @@map("order_status_history")
+}
+
+// ─────────────────────────────────────────────
+// CHECKOUT
+// ─────────────────────────────────────────────
+
+// What the customer typed in at checkout. Saved as a copy on the order, so changing
+// their profile later never changes an old order.
+model CheckoutDetail {
+  id     String  @id @default(uuid())
+  order Order?
+
+  // Contact
+  fullName String
+  email    String
+  phone    String
+
+  // Address
+  addressLine1 String
+  addressLine2 String?
+  city         String
+  state        String
+  pincode      String
+  country      String  @default("India")
+
+  // Optional: for GST invoices
+  companyName String?
+  gstin       String?
+
+  // Optional: anything the customer wants the merchant to know
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("checkout_details")
+}
+
+// ─────────────────────────────────────────────
+// DOCUMENTS
+// ─────────────────────────────────────────────
+
+enum OrderDocumentType {
+  CUSTOMER_DOCUMENT
+  SUPPORTING_DOCUMENT
+  SERVICE_DELIVERABLE
+  INVOICE
+  INTERNAL_DOCUMENT
+}
+
+model Document {
+  id           String   @id @default(uuid())
+  name         String
+  key          String   @unique // storage path, e.g. "orders/123/report.pdf"
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  uploadedById String?
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  url          String? // optional: pre-signed URL or CDN link for public access
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  statusHistory  OrderStatusHistory[]
+  orderDocuments OrderDocument[]
+
+  @@index([uploadedById])
+  @@map("documents")
+}
+
+model OrderDocument {
+  id         String            @id @default(uuid())
+  orderId    String
+  order      Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  documentId String
+  document   Document          @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  type       OrderDocumentType @default(CUSTOMER_DOCUMENT)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@unique([orderId, documentId]) // same file can't be attached to an order twice
+  @@index([documentId])
+  @@map("order_documents")
+}
+
+// ─────────────────────────────────────────────
+// PAYMENTS
+// ─────────────────────────────────────────────
+
+enum PaymentProvider {
+  RAZORPAY
+  PHONEPE
+  STRIPE
+  PAYU
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+// Provider fields are merged in here (no separate ProviderPayment table).
+// They're nullable because the row is created as PENDING before the provider responds.
+model Payment {
+  id                String           @id @default(uuid())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  orderId           String
+  order             Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  amount            Decimal          @db.Decimal(10, 2)
+  currency          String           @default("INR")
+  txnId             String           @unique
+  status            PaymentStatus    @default(PENDING)
+  provider          PaymentProvider
+  providerPaymentId String?
+
+  // Debugging and refunds (simple version; add a Refund table later if you need many partial refunds)
+  paidAt         DateTime?
+  failureReason  String?
+  rawPayload     Json? // last webhook body from the provider
+  refundedAmount Decimal?  @db.Decimal(10, 2)
+  refundedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Protects against duplicate webhooks (Postgres allows many NULLs, so PENDING rows are fine)
+  @@unique([provider, providerPaymentId])
+  @@index([orderId])
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("payments")
+}
+
+model Page {
+  id        String   @id @default(uuid())
+  path      String   @unique
+  document  Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

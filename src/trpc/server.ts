@@ -9,7 +9,7 @@ import { headers } from 'next/headers';
 import { cache } from 'react';
 import { createTRPCContext } from '@/server/api/trpc';
 import { makeQueryClient } from './query-client';
-import { appRouter } from '@/server/api/root';
+import {createCaller, appRouter } from '@/server/api/root';
 
 // IMPORTANT: Create a stable getter for the query client that
 //            will return the same client during the same request.
@@ -43,4 +43,4 @@ export function prefetch<T extends ReturnType<TRPCQueryOptions<any>>>(
   }
 }
 
-export const caller = appRouter.createCaller(createContext);
+export const caller = createCaller(createContext);

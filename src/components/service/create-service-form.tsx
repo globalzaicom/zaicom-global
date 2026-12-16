@@ -1,0 +1,927 @@
+"use client";
+
+import { useState } from "react";
+import { useForm } from "@tanstack/react-form";
+import {  useMutation } from "@tanstack/react-query";
+import slugify from "slugify";
+import {
+  CheckIcon,
+  Files,
+  IndianRupee,
+  Link2,
+  Loader2,
+  LoaderCircleIcon,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Toolbox,
+  Trash2,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupText,
+  InputGroupTextarea,
+} from "@/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "@/components/ui/toast";
+import {
+  Stepper,
+  StepperIndicator,
+  StepperItem,
+  StepperNav,
+  StepperTrigger,
+} from "@/components/reui/stepper";
+import {
+  createServiceStepSchema,
+  type CreateServiceStepSchema,
+} from "@/lib/types/service";
+import {
+  allowedMimeTypeSchema,
+  createDocumentRequirementSchema,
+  type AllowedMimeTypeSchema,
+} from "@/lib/types/document";
+import { createPriceSchema } from "@/lib/types/price";
+import { useTRPC } from "@/trpc/client";
+
+interface CreateServiceFormProps {
+  categoryId?: string;
+}
+
+const steps = [
+  {
+    title: "Create Service",
+    icon: <Toolbox className="size-4" />,
+  },
+  {
+    title: "Documents Requirements",
+    icon: <Files className="size-4" />,
+  },
+  {
+    title: "Price",
+    icon: <IndianRupee className="size-4" />,
+  },
+];
+
+function computeFinalPrice(
+  amount: number,
+  commType: "FIXED" | "PERCENTAGE" | string,
+  commValue: number
+): number {
+  const safeAmount = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  const safeComm = Number.isFinite(commValue) ? Math.max(0, commValue) : 0;
+
+  if (commType === "PERCENTAGE") {
+    return Number((safeAmount + (safeAmount * safeComm) / 100).toFixed(2));
+  }
+  return Number((safeAmount + safeComm).toFixed(2));
+}
+
+function getStepSchema(stepNumber: number) {
+  switch (stepNumber) {
+    case 1:
+      return createServiceStepSchema.pick({ service: true });
+    case 2:
+      return createServiceStepSchema.pick({ documents: true });
+    case 3:
+      return createServiceStepSchema.pick({ price: true });
+    default:
+      return createServiceStepSchema;
+  }
+}
+
+export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
+  const trpc = useTRPC();
+  const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
+  const [step, setStep] = useState<number>(1);
+  const [canSubmitForm, setCanSubmitForm] = useState(false);
+
+  // New document requirement draft state for Step 2
+  const [docName, setDocName] = useState("");
+  const [docDescription, setDocDescription] = useState("");
+  const [docMimeType, setDocMimeType] =
+    useState<AllowedMimeTypeSchema>("application/pdf");
+  const [docRequired, setDocRequired] = useState(true);
+  const [docError, setDocError] = useState<string | null>(null);
+
+
+  const defaultValues: CreateServiceStepSchema = {
+    service: {
+      name: "",
+      slug: "",
+      description: "",
+      categoryId
+    },
+    documents: [],
+    price: {
+      amount: 0,
+      commType: "FIXED",
+      commValue: 0,
+      finalPrice: 0,
+      isActive:true
+    },
+  };
+
+  // Replace with your actual tRPC procedure if named differently
+  const createServiceMutation = useMutation(
+    trpc.admin.service.createService.mutationOptions()
+  );
+
+  const form = useForm({
+    defaultValues,
+    validators: {
+      onChange: createServiceStepSchema,
+      onSubmit: createServiceStepSchema,
+    },
+    onSubmit: async ({ value }) => {
+      if (!canSubmitForm || step !== steps.length) {
+        return;
+      }
+
+      if (!createServiceStepSchema.safeParse(value).success) {
+        return;
+      }
+
+      setCanSubmitForm(false);
+
+      const normalizedPrice = {
+        ...value.price,
+        finalPrice: computeFinalPrice(
+          value.price.amount,
+          value.price.commType,
+          value.price.commValue
+        ),
+      };
+
+      const payload: CreateServiceStepSchema = {
+        ...value,
+        price: createPriceSchema.parse(normalizedPrice),
+      };
+
+      await toast.promise(createServiceMutation.mutateAsync(payload), {
+        loading: "Creating service...",
+        success: "Service created successfully!",
+        error: (err) => `Error creating service: ${err.message}`,
+      });
+
+      form.reset();
+      setIsSlugManuallyEdited(false);
+      setStep(1);
+    },
+  });
+
+  const handleReset = () => {
+    form.reset();
+    setIsSlugManuallyEdited(false);
+    setDocName("");
+    setDocDescription("");
+    setDocMimeType("application/pdf");
+    setDocRequired(true);
+    setDocError(null);
+    setCanSubmitForm(false);
+    setStep(1);
+  };
+
+  const handleAddDocument = () => {
+    const parsed = createDocumentRequirementSchema.safeParse({
+      name: docName.trim(),
+      description: docDescription.trim() ? docDescription.trim() : undefined,
+      mimeType: docMimeType,
+      required: docRequired,
+    });
+
+    if (!parsed.success) {
+      setDocError(parsed.error.issues[0]?.message ?? "Invalid document requirement");
+      return;
+    }
+
+    setDocError(null);
+    const currentDocs = form.getFieldValue("documents") ?? [];
+    form.setFieldValue("documents", [...currentDocs, parsed.data]);
+
+    setDocName("");
+    setDocDescription("");
+    setDocMimeType("application/pdf");
+    setDocRequired(true);
+  };
+
+  const handleRemoveDocument = (indexToRemove: number) => {
+    const currentDocs = form.getFieldValue("documents") ?? [];
+    form.setFieldValue(
+      "documents",
+      currentDocs.filter((_, idx) => idx !== indexToRemove)
+    );
+  };
+
+  const syncComputedFinalPrice = (
+    nextAmount?: number,
+    nextCommType?: string,
+    nextCommValue?: number
+  ) => {
+    const currentPrice = form.getFieldValue("price");
+    const amount = nextAmount ?? currentPrice.amount;
+    const commType = nextCommType ?? currentPrice.commType;
+    const commValue = nextCommValue ?? currentPrice.commValue;
+    form.setFieldValue(
+      "price.finalPrice",
+      computeFinalPrice(amount, commType, commValue)
+    );
+  };
+
+  const isStepValid = (values: CreateServiceStepSchema, stepNumber: number) => {
+    return getStepSchema(stepNumber).safeParse(values).success;
+  };
+
+  const handleNextStep = () => {
+    const currentValues = form.state.values;
+    if (!isStepValid(currentValues, step)) {
+      return;
+    }
+    setCanSubmitForm(false);
+    setStep((prev) => Math.min(steps.length, prev + 1));
+  };
+
+  const handlePreviousStep = () => {
+    setCanSubmitForm(false);
+    setStep((prev) => Math.max(1, prev - 1));
+  };
+
+  return (
+    <Card className="w-full max-w-2xl overflow-hidden border-border/60 shadow-sm">
+      <CardHeader className="space-y-4 bg-muted/30 pb-6">
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+            <Toolbox className="size-5" />
+          </div>
+          <div className="space-y-0.5">
+            <CardTitle className="text-lg font-semibold tracking-tight">
+              Create Service
+            </CardTitle>
+            <CardDescription className="text-sm">
+              Configure service details, required documents, and pricing in three steps.
+            </CardDescription>
+          </div>
+        </div>
+
+        <Stepper
+          value={step}
+          onValueChange={(nextStep) => {
+            if (nextStep <= step || isStepValid(form.state.values, step)) {
+              setCanSubmitForm(false);
+              setStep(nextStep);
+            }
+          }}
+          indicators={{
+            completed: <CheckIcon className="size-3.5" />,
+            loading: <LoaderCircleIcon className="size-3.5 animate-spin" />,
+          }}
+          className="mx-auto w-full max-w-xl pt-2"
+        >
+          <StepperNav className="w-full items-center justify-between gap-2">
+            {steps.map((item, index) => (
+              <StepperItem
+                key={item.title}
+                step={index + 1}
+                className="relative flex flex-1 flex-col items-center justify-center"
+              >
+                <StepperTrigger className="flex w-full flex-col items-center justify-center gap-2 text-center">
+                  <StepperIndicator className="mx-auto">{index + 1}</StepperIndicator>
+                  <span className="inline-flex items-center justify-center gap-1.5 text-center text-xs font-semibold group-data-[state=inactive]/step:text-muted-foreground sm:text-sm">
+                    {item.icon}
+                    {item.title}
+                  </span>
+                </StepperTrigger>
+              </StepperItem>
+            ))}
+          </StepperNav>
+        </Stepper>
+      </CardHeader>
+
+      <Separator />
+
+      <CardContent className="pt-6 text-sm">
+        <form
+          id="create-service-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!canSubmitForm || step !== steps.length) {
+              return;
+            }
+            if (createServiceStepSchema.safeParse(form.state.values).success) {
+              void form.handleSubmit();
+            }
+          }}
+        >
+          {/* Step 1: Service Details */}
+          {step === 1 && (
+            <div className="space-y-5">
+              <FieldGroup className="space-y-5">
+                <form.Field
+                  name="service.name"
+                  children={(field) => {
+                    const isInvalid =
+                      (field.state.meta.isTouched || field.state.meta.isDirty) &&
+                      !field.state.meta.isValid;
+                    return (
+                      <Field data-invalid={isInvalid}>
+                        <FieldLabel htmlFor={field.name}>Service Name</FieldLabel>
+                        <Input
+                          id={field.name}
+                          name={field.name}
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => {
+                            const nextName = e.target.value;
+                            field.handleChange(nextName);
+                            if (!isSlugManuallyEdited) {
+                              form.setFieldValue(
+                                "service.slug",
+                                slugify(nextName, { lower: true, strict: true })
+                              );
+                            }
+                          }}
+                          aria-invalid={isInvalid}
+                          placeholder="e.g. GST Registration Filing"
+                          autoComplete="off"
+                          className="h-10"
+                        />
+                        {isInvalid && (
+                          <FieldError errors={field.state.meta.errors} />
+                        )}
+                      </Field>
+                    );
+                  }}
+                />
+
+                <form.Field
+                  name="service.slug"
+                  children={(field) => {
+                    const isInvalid =
+                      (field.state.meta.isTouched || field.state.meta.isDirty) &&
+                      !field.state.meta.isValid;
+                    return (
+                      <Field data-invalid={isInvalid}>
+                        <div className="flex items-center justify-between">
+                          <FieldLabel htmlFor={field.name}>URL Slug</FieldLabel>
+                          {isSlugManuallyEdited && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsSlugManuallyEdited(false);
+                                form.setFieldValue(
+                                  "service.slug",
+                                  slugify(form.getFieldValue("service.name"), {
+                                    lower: true,
+                                    strict: true,
+                                  })
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                            >
+                              <Sparkles className="size-3" />
+                              Auto-sync with name
+                            </button>
+                          )}
+                        </div>
+                        <InputGroup className="h-10">
+                          <InputGroupAddon align="inline-start">
+                            <InputGroupText className="gap-1.5 text-muted-foreground">
+                              <Link2 className="size-3.5" />
+                              <span>/services/</span>
+                            </InputGroupText>
+                          </InputGroupAddon>
+                          <Input
+                            id={field.name}
+                            name={field.name}
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            onChange={(e) => {
+                              setIsSlugManuallyEdited(true);
+                              field.handleChange(
+                                slugify(e.target.value, {
+                                  lower: true,
+                                  strict: true,
+                                })
+                              );
+                            }}
+                            aria-invalid={isInvalid}
+                            placeholder="gst-registration-filing"
+                            autoComplete="off"
+                            className="border-0 bg-transparent font-mono text-sm shadow-none focus-visible:ring-0"
+                          />
+                        </InputGroup>
+                        <FieldDescription>
+                          Unique URL-friendly identifier used in public service routes.
+                        </FieldDescription>
+                        {isInvalid && (
+                          <FieldError errors={field.state.meta.errors} />
+                        )}
+                      </Field>
+                    );
+                  }}
+                />
+
+                <form.Field
+                  name="service.description"
+                  children={(field) => {
+                    const isInvalid =
+                      (field.state.meta.isTouched || field.state.meta.isDirty) &&
+                      !field.state.meta.isValid;
+                    const charCount = (field.state.value ?? "").length;
+                    const maxChars = 250;
+
+                    return (
+                      <Field data-invalid={isInvalid}>
+                        <FieldLabel htmlFor={field.name}>Description</FieldLabel>
+                        <InputGroup>
+                          <InputGroupTextarea
+                            id={field.name}
+                            name={field.name}
+                            value={field.state.value ?? ""}
+                            onBlur={field.handleBlur}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            placeholder="Briefly describe what this service covers and deliverables..."
+                            rows={4}
+                            maxLength={maxChars}
+                            className="min-h-24 resize-none"
+                            aria-invalid={isInvalid}
+                          />
+                          <InputGroupAddon
+                            align="block-end"
+                            className="justify-between border-t border-border/50 bg-muted/20 px-3 py-1.5"
+                          >
+                            <span className="text-xs text-muted-foreground">
+                              Shown on service listings and detail pages
+                            </span>
+                            <InputGroupText
+                              className={`tabular-nums text-xs ${charCount >= maxChars
+                                ? "font-medium text-destructive"
+                                : "text-muted-foreground"
+                                }`}
+                            >
+                              {charCount}/{maxChars}
+                            </InputGroupText>
+                          </InputGroupAddon>
+                        </InputGroup>
+                        {isInvalid && (
+                          <FieldError errors={field.state.meta.errors} />
+                        )}
+                      </Field>
+                    );
+                  }}
+                />
+              </FieldGroup>
+            </div>
+          )}
+
+          {/* Step 2: Document Requirements */}
+          {step === 2 && (
+            <div className="space-y-5">
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-4">
+                <FieldGroup className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field data-invalid={Boolean(docError)}>
+                      <FieldLabel htmlFor="doc-name">Document Name</FieldLabel>
+                      <Input
+                        id="doc-name"
+                        value={docName}
+                        onChange={(e) => {
+                          setDocName(e.target.value);
+                          if (docError) setDocError(null);
+                        }}
+                        placeholder="e.g. PAN Card"
+                        className="h-10 bg-background"
+                      />
+                    </Field>
+
+                    <Field>
+                      <FieldLabel htmlFor="doc-mime-type">Allowed File Type</FieldLabel>
+                      <Select
+                        value={docMimeType}
+                        onValueChange={(val) =>
+                          setDocMimeType(allowedMimeTypeSchema.parse(val))
+                        }
+                      >
+                        <SelectTrigger id="doc-mime-type" className="h-10 bg-background">
+                          <SelectValue placeholder="Select file format" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {allowedMimeTypeSchema.options.map((mime) => (
+                              <SelectItem key={mime} value={mime}>
+                                {mime}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  </div>
+
+                  <Field>
+                    <FieldLabel htmlFor="doc-description">
+                      Description (Optional)
+                    </FieldLabel>
+                    <Input
+                      id="doc-description"
+                      value={docDescription}
+                      onChange={(e) => setDocDescription(e.target.value)}
+                      placeholder="e.g. Clear scan of front side showing PAN number"
+                      className="h-10 bg-background"
+                    />
+                  </Field>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium">
+                      <Checkbox
+                        checked={docRequired}
+                        onCheckedChange={(checked) =>
+                          setDocRequired(Boolean(checked))
+                        }
+                      />
+                      <span>Required document</span>
+                    </label>
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleAddDocument}
+                      className="gap-1.5"
+                    >
+                      <Plus className="size-4" />
+                      Add Requirement
+                    </Button>
+                  </div>
+
+                  {docError && (
+                    <p className="text-xs font-medium text-destructive">
+                      {docError}
+                    </p>
+                  )}
+                </FieldGroup>
+              </div>
+
+              <form.Field
+                name="documents"
+                children={(field) => {
+                  const docs = field.state.value ?? [];
+                  const isInvalid =
+                    (field.state.meta.isTouched || field.state.meta.isDirty) &&
+                    !field.state.meta.isValid;
+
+                  return (
+                    <Field data-invalid={isInvalid}>
+                      <div className="flex items-center justify-between">
+                        <FieldLabel>Added Documents ({docs.length})</FieldLabel>
+                        <span className="text-xs text-muted-foreground">
+                          Optional — leave empty if no uploads needed
+                        </span>
+                      </div>
+
+                      {docs.length === 0 ? (
+                        <div className="rounded-lg border border-dashed border-border/70 p-6 text-center text-xs text-muted-foreground">
+                          No document requirements added yet.
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {docs.map((doc, idx) => (
+                            <div
+                              key={`${doc.name}-${idx}`}
+                              className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-card p-3"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-medium text-foreground">
+                                    {doc.name}
+                                  </span>
+                                  <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
+                                    {doc.mimeType}
+                                  </span>
+                                  <span
+                                    className={`rounded px-2 py-0.5 text-xs font-medium ${doc.required
+                                      ? "bg-primary/10 text-primary"
+                                      : "bg-muted text-muted-foreground"
+                                      }`}
+                                  >
+                                    {doc.required ? "Required" : "Optional"}
+                                  </span>
+                                </div>
+                                {doc.description && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {doc.description}
+                                  </p>
+                                )}
+                              </div>
+
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleRemoveDocument(idx)}
+                                aria-label={`Remove ${doc.name}`}
+                                className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
+                              >
+                                <Trash2 className="size-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {isInvalid && (
+                        <FieldError errors={field.state.meta.errors} />
+                      )}
+                    </Field>
+                  );
+                }}
+              />
+            </div>
+          )}
+
+          {/* Step 3: Pricing */}
+          {step === 3 && (
+            <div className="space-y-5">
+              <FieldGroup className="space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <form.Field
+                    name="price.amount"
+                    children={(field) => {
+                      const isInvalid =
+                        (field.state.meta.isTouched || field.state.meta.isDirty) &&
+                        !field.state.meta.isValid;
+                      return (
+                        <Field data-invalid={isInvalid}>
+                          <FieldLabel htmlFor={field.name}>Base Amount</FieldLabel>
+                          <InputGroup className="h-10">
+                            <InputGroupAddon align="inline-start">
+                              <InputGroupText>
+                                <IndianRupee className="size-3.5" />
+                              </InputGroupText>
+                            </InputGroupAddon>
+                            <Input
+                              id={field.name}
+                              name={field.name}
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={field.state.value}
+                              onBlur={field.handleBlur}
+                              onChange={(e) => {
+                                const nextAmount = Number(e.target.value) || 0;
+                                field.handleChange(nextAmount);
+                                syncComputedFinalPrice(nextAmount, undefined, undefined);
+                              }}
+                              aria-invalid={isInvalid}
+                              className="border-0 bg-transparent tabular-nums shadow-none focus-visible:ring-0"
+                            />
+                          </InputGroup>
+                          {isInvalid && (
+                            <FieldError errors={field.state.meta.errors} />
+                          )}
+                        </Field>
+                      );
+                    }}
+                  />
+
+                  <form.Field
+                    name="price.commType"
+                    children={(field) => {
+                      const isInvalid =
+                        (field.state.meta.isTouched || field.state.meta.isDirty) &&
+                        !field.state.meta.isValid;
+                      return (
+                        <Field data-invalid={isInvalid}>
+                          <FieldLabel htmlFor={field.name}>
+                            Commission Type
+                          </FieldLabel>
+                          <Select
+                            value={field.state.value}
+                            onValueChange={(val) => {
+                              if (val === "FIXED" || val === "PERCENTAGE") {
+                                field.handleChange(val);
+                                syncComputedFinalPrice(undefined, val, undefined);
+                              }
+                            }}
+                          >
+                            <SelectTrigger id={field.name} className="h-10">
+                              <SelectValue placeholder="Select commission type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                <SelectItem value="FIXED">Fixed (₹)</SelectItem>
+                                <SelectItem value="PERCENTAGE">
+                                  Percentage (%)
+                                </SelectItem>
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                          {isInvalid && (
+                            <FieldError errors={field.state.meta.errors} />
+                          )}
+                        </Field>
+                      );
+                    }}
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <form.Field
+                    name="price.commValue"
+                    children={(field) => {
+                      const isInvalid =
+                        (field.state.meta.isTouched || field.state.meta.isDirty) &&
+                        !field.state.meta.isValid;
+                      return (
+                        <Field data-invalid={isInvalid}>
+                          <FieldLabel htmlFor={field.name}>
+                            Commission Value
+                          </FieldLabel>
+                          <Input
+                            id={field.name}
+                            name={field.name}
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            onChange={(e) => {
+                              const nextCommValue = Number(e.target.value) || 0;
+                              field.handleChange(nextCommValue);
+                              syncComputedFinalPrice(
+                                undefined,
+                                undefined,
+                                nextCommValue
+                              );
+                            }}
+                            aria-invalid={isInvalid}
+                            className="h-10 tabular-nums"
+                          />
+                          <FieldDescription>
+                            Added on top of base amount to calculate final price.
+                          </FieldDescription>
+                          {isInvalid && (
+                            <FieldError errors={field.state.meta.errors} />
+                          )}
+                        </Field>
+                      );
+                    }}
+                  />
+
+                  <form.Subscribe
+                    selector={(state) => [
+                      state.values.price.amount,
+                      state.values.price.commType,
+                      state.values.price.commValue,
+                    ] as const}
+                    children={([amount, commType, commValue]) => {
+                      const computed = computeFinalPrice(
+                        amount,
+                        commType,
+                        commValue
+                      );
+                      return (
+                        <Field>
+                          <FieldLabel htmlFor="price-final">
+                            Final Price
+                          </FieldLabel>
+                          <InputGroup className="h-10 bg-muted/30">
+                            <InputGroupAddon align="inline-start">
+                              <InputGroupText>
+                                <IndianRupee className="size-3.5" />
+                              </InputGroupText>
+                            </InputGroupAddon>
+                            <Input
+                              id="price-final"
+                              type="number"
+                              readOnly
+                              value={computed}
+                              className="border-0 bg-transparent font-semibold tabular-nums shadow-none focus-visible:ring-0"
+                            />
+                          </InputGroup>
+                          <FieldDescription>
+                            Automatically calculated from amount and commission.
+                          </FieldDescription>
+                        </Field>
+                      );
+                    }}
+                  />
+                </div>
+              </FieldGroup>
+            </div>
+          )}
+        </form>
+      </CardContent>
+
+      <Separator />
+
+      <CardFooter className="flex items-center justify-between gap-2.5 bg-muted/20 py-4">
+        <div className="flex items-center gap-2">
+          <form.Subscribe
+            selector={(state) => [state.isSubmitting, state.isDirty]}
+            children={([isSubmitting, isDirty]) => (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleReset}
+                disabled={!isDirty || isSubmitting}
+                className="gap-1.5"
+              >
+                <RotateCcw className="size-4" />
+                Reset
+              </Button>
+            )}
+          />
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {step > 1 && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handlePreviousStep}
+            >
+              Previous
+            </Button>
+          )}
+
+          {step < steps.length ? (
+            <form.Subscribe
+              selector={(state) =>
+                [isStepValid(state.values, step), state.isSubmitting] as const
+              }
+              children={([currentStepValid, isSubmitting]) => (
+                <Button
+                  type="button"
+                  onClick={handleNextStep}
+                  disabled={!currentStepValid || isSubmitting}
+                >
+                  Next Step
+                </Button>
+              )}
+            />
+          ) : (
+            <form.Subscribe
+              selector={(state) =>
+                [
+                  createServiceStepSchema.safeParse(state.values).success,
+                  state.isSubmitting,
+                ] as const
+              }
+              children={([isFormValid, isSubmitting]) => (
+                <Button
+                  type="submit"
+                  form="create-service-form"
+                  disabled={!isFormValid || isSubmitting}
+                  onPointerDown={() => setCanSubmitForm(true)}
+                  onClick={() => setCanSubmitForm(true)}
+                  className="min-w-36 gap-2"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Creating...
+                    </>
+                  ) : (
+                    <>
+                      <Toolbox className="size-4" />
+                      Create Service
+                    </>
+                  )}
+                </Button>
+              )}
+            />
+          )}
+        </div>
+      </CardFooter>
+    </Card>
+  );
+}

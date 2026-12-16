@@ -4,3 +4,27 @@ allowBuilds:
   prisma: true
   sharp: false
   unrs-resolver: false
+permissions:
+  '@better-auth-ui/core':
+    skills: true
+  '@better-auth-ui/react':
+    skills: true
+  '@parcel/watcher':
+    build: true
+  '@tanstack/react-table':
+    skills: [getting-started, migrate-v8-to-v9, table-state]
+  '@trpc/client':
+    skills: [client-setup, links, superjson]
+  '@trpc/server':
+    skills: [adapter-aws-lambda, adapter-express, adapter-fastify, adapter-fetch, adapter-standalone, auth, caching, error-handling, middlewares, non-json-content-types, server-setup, server-side-calls, service-oriented-architecture, subscriptions, trpc-router, validators]
+  '@trpc/tanstack-react-query':
+    skills: [react-query-classic-migration, react-query-setup]
+skills:
+  dirs:
+    - .agent/skills
+    - .agents/skills
+    - .claude/skills
+    - .cursor/skills
+    - .gemini/skills
+    - .github/skills
+    - .windsurf/skills

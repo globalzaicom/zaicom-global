@@ -12,7 +12,7 @@ import superjson from "superjson";
 import { ZodError } from "zod";
 
 import { auth } from "@/lib/auth";
-import prisma from "@/lib/prisma";
+import {prisma} from "@/lib/prisma";
 import {z} from "zod";
 
 /**
@@ -120,16 +120,49 @@ export const publicProcedure = t.procedure.use(timingMiddleware);
  *
  * @see https://trpc.io/docs/procedures
  */
+
+
+const isNotBanned = t.middleware(({ ctx, next }) => {
+    if (ctx.session?.user?.banned) {
+        throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Your account is banned",
+        });
+    }
+
+    return next();
+});
 export const protectedProcedure = t.procedure
   .use(timingMiddleware)
+  .use(isNotBanned)
   .use(({ ctx, next }) => {
     if (!ctx.session?.user) {
       throw new TRPCError({ code: "UNAUTHORIZED" });
     }
     return next({
       ctx: {
-        // infers the `session` as non-nullable
-        session: { ...ctx.session, user: ctx.session.user },
-      },
+            ...ctx,
+            session: ctx.session,
+        },
     });
   });
+
+const roleMiddleware = (roles: string[]) =>
+    t.middleware(({ ctx, next }) => {
+        const userRole = ctx.session?.user?.role;
+
+        if (!userRole || !roles.includes(userRole)) {
+            throw new TRPCError({
+                code: "FORBIDDEN",
+                message: "You do not have permission",
+            });
+        }
+
+        return next();
+    });
+
+export const adminProcedure = protectedProcedure.use(roleMiddleware(["admin"]));
+export const merchantProcedure = protectedProcedure.use(roleMiddleware(["merchant"]));
+export const userProcedure = protectedProcedure.use(roleMiddleware(["user"]));
+export const adminMerchantProcedure= protectedProcedure.use(roleMiddleware(["admin","merchant"]))
+

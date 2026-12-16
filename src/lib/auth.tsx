@@ -1,16 +1,17 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import prisma from "@/lib/prisma";
+import { prisma } from "@/lib/prisma";
 import { nextCookies } from "better-auth/next-js";
-import { twoFactor, username, magicLink, emailOTP, admin, lastLoginMethod, multiSession, openAPI } from "better-auth/plugins";
+import { twoFactor, username, magicLink, emailOTP, admin as adminPlugin, lastLoginMethod, multiSession, openAPI } from "better-auth/plugins";
 import { usernameSchema } from "@/lib/types/username";
 import { EmailVerificationEmail, MagicLinkEmail, ResetPasswordEmail, ChangeEmailConfirmationEmail, PasswordChangedEmail, EmailChangedEmail, OtpEmail, NewDeviceEmail } from "@better-auth-ui/react/email"
-import { render } from "react-email";
-import { sendEmail } from "@/lib/helpers/email";
+import {sendEmailResend} from "@/lib/helpers/email";
+import { admin, merchant, user, ac } from "@/lib/permissions/admin-permission";
 
 export const auth = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL,
-    appName: "ZaiCom Global", // provide your app name. It'll be used as an issuer.
+    appName: "Zaicom Global", // provide your app name. It'll be used as an issuer.
+    trustedOrigins: [process.env.BETTER_AUTH_URL || "http://localhost:3000"],
     database: prismaAdapter(prisma, {
         provider: "postgresql",
     }),
@@ -18,18 +19,16 @@ export const auth = betterAuth({
         changeEmail: {
             enabled: true,
             sendChangeEmailConfirmation: async ({ user, newEmail, url, token }, request) => {
-                const html = await render(
-                    <ChangeEmailConfirmationEmail
+
+                await sendEmailResend({
+                    to: [user.email],
+                    subject: "Approve your email change",
+                    react:<ChangeEmailConfirmationEmail
                         url={url}
                         currentEmail={user.email}
                         newEmail={newEmail}
                         appName="ZaiCom Global"
                     />
-                )
-                await sendEmail({
-                    to: user.email,
-                    subject: "Approve your email change",
-                    html
                 })
             }
         }
@@ -44,15 +43,18 @@ export const auth = betterAuth({
         enabled: true,
         revokeSessionsOnPasswordReset: true,
         onExistingUserSignUp: async ({ user }, request) => {
-            await sendEmail({
-                to: user.email,
+            await sendEmailResend({
+                to: [user.email],
                 subject: "Sign-up attempt with your email",
                 text: "Someone tried to create an account using your email address. If this was you, try signing in instead. If not, you can safely ignore this email.",
             });
         },
         sendResetPassword: async ({ user, url, token }, request) => {
-            const html = await render(
-                <ResetPasswordEmail
+
+            await sendEmailResend({
+                to: [user.email],
+                subject: "Reset your password",
+                react:<ResetPasswordEmail
                     url={url}
                     appName="ZaiCom Global"
                     logoURL={{
@@ -63,18 +65,16 @@ export const auth = betterAuth({
                     expirationMinutes={60}
                     darkMode
                 />
-            )
-
-            await sendEmail({
-                to: user.email,
-                subject: "Reset your password",
-                html
             })
 
         },
         onPasswordReset: async ({ user }, request) => {
-            const html = await render(
-                <PasswordChangedEmail
+
+
+            await sendEmailResend({
+                to: [user.email],
+                subject: "Password changed",
+                react:<PasswordChangedEmail
                     email={user.email}
                     timestamp={new Date().toISOString()}
                     appName="ZaiCom Global"
@@ -82,38 +82,30 @@ export const auth = betterAuth({
                     secureAccountURL="https://zai.com/secure-account"
                     darkMode
                 />
-            )
-
-            await sendEmail({
-                to: user.email,
-                subject: "Password changed",
-                html
             })
         },
     },
     emailVerification: {
         sendOnSignUp: true,
         sendVerificationEmail: async ({ user, url, token }, request) => {
-            const html = await render(
-                <EmailVerificationEmail
+
+
+            await sendEmailResend({
+                to: [user.email],
+                subject: "Verify your email",
+                react:<EmailVerificationEmail
                     url={url}
                     appName="ZaiCom Global"
                     email={user.email}
                     expirationMinutes={60}
                     darkMode
                 />
-            )
-
-            await sendEmail({
-                to: user.email,
-                subject: "Verify your email",
-                html
             })
 
         },
         afterEmailVerification: async (user, request) => {
-            await sendEmail({
-                to: user.email,
+            await sendEmailResend({
+                to: [user.email],
                 subject: "Email verified",
                 text: "Your email has been successfully verified. You can now log in to your account.",
             });
@@ -132,7 +124,7 @@ export const auth = betterAuth({
         },
     },
     plugins: [
-        nextCookies(),
+
         twoFactor(),
         username({
             usernameValidator: (username) => {
@@ -141,27 +133,29 @@ export const auth = betterAuth({
         }),
         magicLink({
             sendMagicLink: async ({ email, token, url, metadata }, ctx) => {
-                const html = await render(
-                    <MagicLinkEmail
+
+
+                await sendEmailResend({
+                    to: [email],
+                    subject: "Your Magic Link",
+                    react:<MagicLinkEmail
                         url={url}
                         appName="ZaiCom Global"
                         email={email}
                         expirationMinutes={5}
                         darkMode
                     />
-                )
-
-                await sendEmail({
-                    to: email,
-                    subject: "Your Magic Link",
-                    html
                 })
             }
         }),
         emailOTP({
             sendVerificationOTP: async ({ email, otp, type }) => {
-                const html = await render(
-                    <OtpEmail
+
+
+                await sendEmailResend({
+                    to: [email],
+                    subject: "Your verification code",
+                    react:<OtpEmail
                         verificationCode={otp}
                         email={email}
                         appName="ZaiCom Global"
@@ -169,12 +163,6 @@ export const auth = betterAuth({
                         expirationMinutes={10}
                         darkMode
                     />
-                )
-
-                await sendEmail({
-                    to: email,
-                    subject: "Your verification code",
-                    html
                 })
             },
 
@@ -184,9 +172,14 @@ export const auth = betterAuth({
             },
 
         }),
-        admin(),
+        adminPlugin({
+            ac,
+            roles: { admin, merchant, user },
+            defaultRole: "user"
+        }),
         lastLoginMethod(),
         multiSession(),
-        openAPI()
+        openAPI(),
+        nextCookies(),
     ],
 });

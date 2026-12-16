@@ -1,0 +1,28 @@
+# pnpm
+/adapter-aws-lambda
+/adapter-express
+/adapter-fastify
+/adapter-fetch
+/adapter-standalone
+/auth
+/better-auth-ui-core
+/better-auth-ui-react
+/caching
+/client-setup
+/error-handling
+/getting-started
+/links
+/middlewares
+/migrate-v8-to-v9
+/non-json-content-types
+/react-query-classic-migration
+/react-query-setup
+/server-setup
+/server-side-calls
+/service-oriented-architecture
+/subscriptions
+/superjson
+/table-state
+/trpc-router
+/validators
+# pnpm end

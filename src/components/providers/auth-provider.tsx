@@ -18,8 +18,7 @@ import { emailOtpPlugin } from "@/lib/auth/email-otp-plugin"
 import { adminPlugin } from "@/lib/auth/admin-plugin"
 import { lastLoginMethodPlugin } from "@/lib/auth/last-login-method-plugin"
 
-const normalizeParam = (param: string | string[] | undefined) =>
-  (Array.isArray(param) ? param[0] : param)?.replace(/^@/u, "") ?? null
+
 
 export function AuthProviders({ children }: { children: ReactNode }) {
   const router = useRouter()
