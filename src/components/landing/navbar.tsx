@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { UserButton } from "@/components/auth/user/user-button"
 
 const NAV_LINKS = [
   { label: "Services", href: "/services" },
@@ -44,7 +45,7 @@ export function Navbar() {
 
         {/* Desktop Action Buttons */}
         <div className="hidden sm:flex items-center gap-2.5">
-          <Link
+          {/* <Link
             href="/auth/sign-in"
             className={cn(
               buttonVariants({ variant: "outline" }),
@@ -52,7 +53,8 @@ export function Navbar() {
             )}
           >
             Login
-          </Link>
+          </Link> */}
+          <UserButton size="icon" />
           <Link
             href="#contact"
             className={cn(
