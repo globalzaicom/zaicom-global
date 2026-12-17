@@ -28,11 +28,10 @@ const geistMono = Geist_Mono({
 const siteName = "Zaicom Global";
 
 const siteTitle =
-  "Company Registration, GST & Business Services | Zaicom Global";
+  "GST, ITR Filing & Company Registration in India | Zaicom Global";
 
 const siteDescription =
-  "Register your company, apply for GST, file tax returns, register trademarks, and manage business licenses and compliance in India with Zaicom Global.";
-
+  "Get online help with GST registration, income tax returns, company formation and bookkeeping across India. Request a quote before work begins.";
 const ogImage = "/images/og-default.png";
 
 export const metadata: Metadata = {
