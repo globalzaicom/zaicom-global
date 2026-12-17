@@ -3,7 +3,6 @@ import {createCategorySchema,updateCategorySchema} from "@/lib/types/category";
 import {CategoryService} from "@/services/category.service";
 import {auth} from "@/lib/auth";
 import {inferRouterOutputs, TRPCError} from "@trpc/server";
-import {roleParser} from "@/lib/helpers/role";
 import {z} from "zod";
 
 export const categoryRouter = createTRPCRouter({
@@ -14,7 +13,6 @@ export const categoryRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "category": ["create"]
                         }
@@ -50,7 +48,6 @@ export const categoryRouter = createTRPCRouter({
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
-                    role: roleParser(user.role),
                     permissions: {
                         "category": ["update"]
                     }
@@ -83,7 +80,6 @@ export const categoryRouter = createTRPCRouter({
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
-                    role: roleParser(user.role),
                     permissions: {
                         "category": ["delete"]
                     }

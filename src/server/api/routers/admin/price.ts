@@ -3,7 +3,6 @@ import {PriceService} from "@/services/price.service";
 import {createPriceWithServiceIdSchema} from "@/lib/types/price";
 import {inferRouterOutputs, TRPCError} from "@trpc/server";
 import {z} from "zod";
-import {roleParser} from "@/lib/helpers/role";
 import {auth} from "@/lib/auth";
 
 export const priceRouter = createTRPCRouter({
@@ -15,7 +14,6 @@ export const priceRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "price": ["readAll"]
                         }
@@ -50,7 +48,6 @@ export const priceRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "price": ["create"]
                         }
@@ -89,7 +86,6 @@ export const priceRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "price": ["activate"]
                         }

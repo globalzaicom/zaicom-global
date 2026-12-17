@@ -1,13 +1,16 @@
 import { Suspense } from "react"
 import { viewPaths } from "@better-auth-ui/core"
 import { magicLinkPlugin } from "@better-auth-ui/core/plugins/magic-link"
+import { emailOtpPlugin } from "@/lib/auth/email-otp-plugin"
 import { notFound } from "next/navigation"
 
 import { Auth } from "@/components/auth/auth"
 
 const validAuthPaths = new Set([
   ...Object.values({ ...viewPaths.auth }),
-  ...Object.values(magicLinkPlugin().viewPaths.auth)
+  ...Object.values(magicLinkPlugin().viewPaths.auth),
+  ...Object.values(emailOtpPlugin().viewPaths.auth )
+
 ])
 
 async function AuthContent({

@@ -338,7 +338,7 @@ export class OrderService {
                 message:"order not found"
             })
         }
-        if(order.status ==='PLACED'){
+        if(order.status !=='PLACED'){
             throw new TRPCError({
                 code:"BAD_REQUEST",
                 message:"only placed order can initiate payment"

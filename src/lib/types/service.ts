@@ -4,7 +4,7 @@ import { createPriceSchema } from "@/lib/types/price";
 import {infiniteScrollSchema} from "@/lib/types/page";
 
 export const createServiceSchema = z.object({
-    name:z.string().trim().min(1, "Service name is required").max(100, "Service name must be less than 100 character").regex(/^[a-zA-Z0-9\s]+$/, "Service name can only contain letters, numbers, and spaces"),
+    name:z.string().trim().min(1, "Service name is required").max(100, "Service name must be less than 100 character"),
     description: z.string().trim().optional(),
     categoryId: z.uuid().optional(),
     slug: z.string().trim().min(1, "Category slug is required").max(100, "Category slug must be less than 100 characters"),

@@ -1,9 +1,9 @@
-import {createTRPCRouter, protectedProcedure} from "@/server/api/trpc";
-import {CheckoutService} from "@/services/checkout.service";
-import {inferRouterOutputs, TRPCError} from "@trpc/server";
-import {z} from "zod";
-import {auth} from "@/lib/auth";
-import {roleParser} from "@/lib/helpers/role";
+import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
+import { CheckoutService } from "@/services/checkout.service";
+import { inferRouterOutputs, TRPCError } from "@trpc/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { hasRole } from "@/lib/helpers/role";
 
 
 export const checkoutRouter = createTRPCRouter({
@@ -15,7 +15,6 @@ export const checkoutRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "checkout": ["read"]
                         }
@@ -29,7 +28,11 @@ export const checkoutRouter = createTRPCRouter({
                     });
                 }
 
-                const role = roleParser(ctx.session.user.role);
+                const rawSessionRole = ctx.session.user.role;
+                const isAdmin = hasRole(rawSessionRole, "admin"); // true
+                const isMerchant = hasRole(rawSessionRole, "merchant"); // true
+                const isUser = hasRole(rawSessionRole, "user");
+                const role = isAdmin ? "admin" : isMerchant ? "merchant" : isUser ? "user" : undefined
                 if (!role) {
                     throw new TRPCError({
                         code: "FORBIDDEN",

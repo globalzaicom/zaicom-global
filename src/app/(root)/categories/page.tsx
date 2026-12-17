@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { headers } from "next/headers";
 import { ListCategory } from "@/components/category/list-category";
 import { auth } from "@/lib/auth";
-import { roleParser } from "@/lib/helpers/role";
 import {Spinner} from "@/components/ui/spinner";
 
 async function CategoriesContent() {
@@ -15,32 +14,33 @@ async function CategoriesContent() {
   }
 
   const userId = sessionData.user.id;
-  const role = roleParser(sessionData.user.role);
 
   const [canCreatePermission, canUpdatePermission, canDeletePermission] =
       await Promise.all([
         auth.api.userHasPermission({
           body: {
             userId,
-            role,
             permissions: { category: ["create"] },
           },
         }),
         auth.api.userHasPermission({
           body: {
             userId,
-            role,
             permissions: { category: ["update"] },
           },
         }),
         auth.api.userHasPermission({
           body: {
             userId,
-            role,
             permissions: { category: ["delete"] },
           },
         }),
       ]);
+
+      console.log("canCreate",canCreatePermission.success);
+      console.log("canUpdate",canUpdatePermission.success);
+      console.log("canDelete",canDeletePermission.success);
+
 
   return (
       <ListCategory

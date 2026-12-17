@@ -1,6 +1,5 @@
 import {CreateUserForm} from "@/components/user/create-user-form";
 import { auth } from "@/lib/auth";
-import { roleParser } from "@/lib/helpers/role";
 import {Spinner} from "@/components/ui/spinner";
 import { Suspense } from "react";
 import { headers } from "next/headers";
@@ -32,7 +31,6 @@ async function CreateUserFormLoader() {
     const permission = await auth.api.userHasPermission({
         body: {
             userId: sessionData.user.id,
-            role: roleParser(sessionData.user.role),
             permissions: {
                 "user": ["create"],
             },

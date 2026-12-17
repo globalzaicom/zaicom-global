@@ -2,7 +2,7 @@ import {z} from "zod";
 import {infiniteScrollSchema} from "@/lib/types/page";
 
 export const createCategorySchema = z.object({
-    name: z.string().trim().min(1, "Category name is required").max(100, "Category name must be less than 100 characters").regex(/^[a-zA-Z0-9\s]+$/, "Category name can only contain letters, numbers, and spaces"),
+    name: z.string().trim().min(1, "Category name is required").max(100, "Category name must be less than 100 characters"),
     description: z.string().trim().optional(),
     parentId: z.uuid().optional(),
     slug: z.string().trim().min(1, "Category slug is required").max(100, "Category slug must be less than 100 characters"),

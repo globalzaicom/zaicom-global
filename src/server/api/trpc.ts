@@ -151,7 +151,22 @@ const roleMiddleware = (roles: string[]) =>
     t.middleware(({ ctx, next }) => {
         const userRole = ctx.session?.user?.role;
 
-        if (!userRole || !roles.includes(userRole)) {
+        if (!userRole) {
+            throw new TRPCError({
+                code: "FORBIDDEN",
+                message: "You do not have permission",
+            });
+        }
+
+        const userRoles = userRole
+            .split(",")
+            .map((r) => r.trim().toLowerCase())
+            .filter(Boolean);
+
+        const allowedRoles = roles.map((r) => r.trim().toLowerCase());
+        const hasAllowedRole = userRoles.some((r) => allowedRoles.includes(r));
+
+        if (!hasAllowedRole) {
             throw new TRPCError({
                 code: "FORBIDDEN",
                 message: "You do not have permission",
@@ -160,7 +175,7 @@ const roleMiddleware = (roles: string[]) =>
 
         return next();
     });
-
+  
 export const adminProcedure = protectedProcedure.use(roleMiddleware(["admin"]));
 export const merchantProcedure = protectedProcedure.use(roleMiddleware(["merchant"]));
 export const userProcedure = protectedProcedure.use(roleMiddleware(["user"]));

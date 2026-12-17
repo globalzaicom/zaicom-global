@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { headers } from "next/headers";
 import { ListService } from "@/components/service/list-service";
 import { auth } from "@/lib/auth";
-import { roleParser } from "@/lib/helpers/role";
+import { hasRole } from "@/lib/helpers/role";
 import {Spinner} from "@/components/ui/spinner";
 
 async function ServicesContent({
@@ -30,20 +30,17 @@ async function ServicesContent({
   }
 
   const userId = sessionData.user.id;
-  const role = roleParser(sessionData.user.role);
 
   const [canCreatePermission, canUpdatePermission] = await Promise.all([
     auth.api.userHasPermission({
       body: {
         userId,
-        role,
         permissions: { service: ["create"] },
       },
     }),
     auth.api.userHasPermission({
       body: {
         userId,
-        role,
         permissions: { service: ["update"] },
       },
     }),
@@ -52,7 +49,7 @@ async function ServicesContent({
   return (
       <ListService
           slug={slug}
-          isActive={role === "admin" ? undefined : true}
+          isActive={hasRole(sessionData.user.role,"admin")?true:undefined}
           canCreate={canCreatePermission.success}
           canUpdate={canUpdatePermission.success}
       />

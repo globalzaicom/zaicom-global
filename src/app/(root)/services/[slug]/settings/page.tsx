@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { Service } from "@/components/service/service";
 import { auth } from "@/lib/auth";
-import { roleParser } from "@/lib/helpers/role";
 import { headers } from "next/headers";
 import {redirect} from "next/navigation";
 import {Spinner} from "@/components/ui/spinner";
@@ -19,33 +18,32 @@ async function ServiceLoader({
     ]);
     if(!sessionData) return redirect("/auth/sign-in");
     const userId = sessionData.user.id;
-    const role = roleParser(sessionData.user.role);
     const [canUpdate,canDelete,canCreateDocument,canDeleteDocument] = await Promise.all([
         auth.api.userHasPermission({
             body: {
                 userId,
-                role,
+               
                 permissions: { service: ["update"] },
             },
         }),
         auth.api.userHasPermission({
             body: {
                 userId,
-                role,
+               
                 permissions: { service: ["delete"] },
             },
         }),
         auth.api.userHasPermission({
             body: {
                 userId,
-                role,
+              
                 permissions: { documentRequirement: ["create"] },
             },
         }),
         auth.api.userHasPermission({
             body: {
                 userId,
-                role,
+              
                 permissions: { documentRequirement: ["delete"] },
             },
         })

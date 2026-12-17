@@ -3,8 +3,6 @@ import { createOrderStepMerchantSchema } from "@/lib/types/order";
 import { OrderService } from "@/services/order.service";
 import { auth } from "@/lib/auth";
 import { inferRouterOutputs, TRPCError } from "@trpc/server";
-import { roleParser } from "@/lib/helpers/role";
-import {z} from "zod";
 
 export const orderRouter = createTRPCRouter({
     createOrder: merchantProcedure
@@ -14,7 +12,6 @@ export const orderRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "order": ["create"]
                         }

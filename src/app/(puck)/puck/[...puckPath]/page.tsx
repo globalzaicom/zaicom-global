@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { Client } from "@/app/(puck)/puck/[...puckPath]/client";
 import { getPage } from "@/lib/puck/get-page";
 import {auth} from "@/lib/auth"
-import {roleParser} from "@/lib/helpers/role";
 import {redirect} from "next/navigation";
 import {headers} from "next/headers";
 import {Spinner} from "@/components/ui/spinner";
@@ -45,8 +44,7 @@ async function PuckEditorLoader({
   }
   const permission =await auth.api.userHasPermission({
     body: {
-      userId: user.session.id,
-      role: roleParser(user.user.role),
+      userId: user.user.id,
       permissions: {
         "page": ["create"]
       }

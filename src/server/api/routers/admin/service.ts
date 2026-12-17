@@ -2,7 +2,6 @@ import {adminProcedure, createTRPCRouter} from "@/server/api/trpc";
 import {createServiceStepSchema,editServiceSchema} from "@/lib/types/service";
 import {auth} from "@/lib/auth";
 import {inferRouterOutputs, TRPCError} from "@trpc/server";
-import {roleParser} from "@/lib/helpers/role";
 import {ServiceService} from "@/services/service.service";
 import {DocumentService} from "@/services/document.service";
 import {PriceService} from "@/services/price.service";
@@ -17,7 +16,6 @@ export const serviceRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "service":["create"],
                             "documentRequirement":["create"],
@@ -69,7 +67,6 @@ export const serviceRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "service":["read"]
                         }
@@ -106,7 +103,6 @@ export const serviceRouter = createTRPCRouter({
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
-                    role: roleParser(user.role),
                     permissions: {
                         "service":["deActivate"],
                     }
@@ -139,7 +135,6 @@ export const serviceRouter = createTRPCRouter({
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
-                    role: roleParser(user.role),
                     permissions: {
                         "service":["activate"],
                     }
@@ -172,7 +167,6 @@ export const serviceRouter = createTRPCRouter({
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
-                    role: roleParser(user.role),
                     permissions: {
                         "service":["update"],
                     }
@@ -205,7 +199,6 @@ export const serviceRouter = createTRPCRouter({
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
-                    role: roleParser(user.role),
                     permissions: {
                         "service":["delete"],
                     }

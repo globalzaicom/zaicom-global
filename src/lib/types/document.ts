@@ -29,7 +29,7 @@ export const allowedMimeTypeSchema = z.enum([
 export type AllowedMimeTypeSchema = z.infer<typeof allowedMimeTypeSchema>
 
 export const createDocumentRequirementSchema = z.object({
-    name: z.string().trim().min(1, "Document name is required").max(100, "Document name must be less than 100 characters").regex(/^[a-zA-Z0-9\s]+$/, "Document name can only contain letters, numbers, and spaces"),
+    name: z.string().trim().min(1, "Document name is required").max(100, "Document name must be less than 100 characters"),
     description: z.string().trim().optional(),
     mimeType:allowedMimeTypeSchema,
     required:z.boolean()

@@ -3,7 +3,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CreateServiceForm } from "@/components/service/create-service-form";
 import { auth } from "@/lib/auth";
-import { roleParser } from "@/lib/helpers/role";
 import {Spinner} from "@/components/ui/spinner";
 
 export default function Page() {
@@ -32,7 +31,6 @@ async function AddServiceFormLoader() {
     const permission = await auth.api.userHasPermission({
         body: {
             userId: sessionData.user.id,
-            role: roleParser(sessionData.user.role),
             permissions: {
                 service: ["create"],
             },

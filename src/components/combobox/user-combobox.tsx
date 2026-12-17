@@ -18,7 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { UserItem } from "@/components/combobox/item/user-item";
-import { roleParser } from "@/lib/helpers/role";
+import { roleStringParser } from "@/lib/helpers/role";
 import { RoleEnum } from "@/lib/types/user";
 import { cn } from "@/lib/utils";
 
@@ -237,7 +237,7 @@ export function UserCombobox({
                           name={item.label.name}
                           username={item.label.username || undefined}
                           email={item.label.email}
-                          role={roleParser(item.label.role)}
+                          role={roleStringParser(item.label.role)}
                           image={item.label.image || undefined}
                         />
                       </div>

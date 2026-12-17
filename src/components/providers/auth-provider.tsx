@@ -2,7 +2,7 @@
 
 import { QueryClientProvider } from "@tanstack/react-query"
 import Link from "next/link"
-import {  useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import type { ReactNode } from "react"
 import { magicLinkPlugin } from "@/lib/auth/magic-link-plugin"
@@ -44,8 +44,18 @@ export function AuthProviders({ children }: { children: ReactNode }) {
           magicLinkPlugin(),
           themePlugin({ useTheme }),
           multiSessionPlugin(),
-          emailOtpPlugin(),
-          adminPlugin(),
+          emailOtpPlugin({
+            emailVerification: true,
+            passwordReset: true,
+            changeEmail: true
+          }),
+          adminPlugin({
+            allowMultipleRoles: false,
+            defaultRole: "user",
+            impersonationRedirectTo: "/settings/account",
+            pageSize: 25,
+            roles: ["admin", "user", "merchant"]
+          }),
           lastLoginMethodPlugin()
         ]}
         Link={Link}

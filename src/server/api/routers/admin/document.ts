@@ -2,7 +2,6 @@ import {adminProcedure, createTRPCRouter} from "@/server/api/trpc";
 import {DocumentService} from "@/services/document.service";
 import {inferRouterOutputs, TRPCError} from "@trpc/server";
 import {createDocumentRequirementWithServiceIdSchema} from "@/lib/types/document";
-import {roleParser} from "@/lib/helpers/role";
 import {auth} from "@/lib/auth";
 import {z} from "zod";
 
@@ -16,7 +15,6 @@ export const documentRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "documentRequirement": ["create"]
                         }
@@ -51,7 +49,6 @@ export const documentRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "documentRequirement": ["delete"]
                         }

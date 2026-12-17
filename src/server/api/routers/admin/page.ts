@@ -3,7 +3,6 @@ import {createPageSchema} from "@/lib/types/page";
 import {PageService} from "@/services/page.service";
 import {auth} from "@/lib/auth";
 import {inferRouterOutputs, TRPCError} from "@trpc/server";
-import {roleParser} from "@/lib/helpers/role";
 
 export const pageRouter = createTRPCRouter({
     createPage: adminProcedure
@@ -13,7 +12,6 @@ export const pageRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "page": ["create"]
                         }

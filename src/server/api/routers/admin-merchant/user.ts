@@ -3,7 +3,6 @@ import {filterUsersSchema} from "@/lib/types/user";
 import {inferRouterOutputs, TRPCError} from "@trpc/server";
 import {UserService} from "@/services/user.service";
 import {auth} from "@/lib/auth";
-import {roleParser} from "@/lib/helpers/role";
 
 export const userRouter = createTRPCRouter({
     filterUsers: adminMerchantProcedure
@@ -14,7 +13,6 @@ export const userRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "user": ["list"]
                         }

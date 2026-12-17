@@ -21,8 +21,9 @@ import {
     CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 
 type CommType = "PERCENTAGE" | "FIXED";
 
@@ -88,23 +89,23 @@ function computeCommissionDisplay(
 }
 
 export function ServicePricingCard({
-                                       serviceId,
-                                       badgeText = "Active Plan",
-                                       title = "Service Pricing",
-                                       subtitle = "Transparent pricing with active rate snapshot.",
-                                       currencySymbol = "₹",
-                                       showCta = true,
-                                       ctaLabel = "Continue to Application",
-                                       ctaHref,
-                                       showBreakdown = true,
-                                       showCommissionBadge = true,
-                                       features = [
-                                           { label: "End-to-end compliance & filing support" },
-                                           { label: "Document verification before submission" },
-                                           { label: "Real-time order status & audit history" },
-                                       ],
-                                       isEditorPreview = false,
-                                   }: ServicePricingCardProps) {
+    serviceId,
+    badgeText = "Active Plan",
+    title = "Service Pricing",
+    subtitle = "Transparent pricing with active rate snapshot.",
+    currencySymbol = "₹",
+    showCta = true,
+    ctaLabel = "Continue to Application",
+    ctaHref,
+    showBreakdown = true,
+    showCommissionBadge = true,
+    features = [
+        { label: "End-to-end compliance & filing support" },
+        { label: "Document verification before submission" },
+        { label: "Real-time order status & audit history" },
+    ],
+    isEditorPreview = false,
+}: ServicePricingCardProps) {
     const trpc = useTRPC();
     const cleanServiceId = serviceId.trim();
 
@@ -233,12 +234,12 @@ export function ServicePricingCard({
                                 Total Payable
                             </p>
                             <div className="mt-1 flex items-baseline gap-1">
-                <span className="text-muted-foreground text-xl font-semibold">
-                  {currencySymbol}
-                </span>
+                                <span className="text-muted-foreground text-xl font-semibold">
+                                    {currencySymbol}
+                                </span>
                                 <span className="text-foreground text-4xl font-extrabold tracking-tight">
-                  {formatMoney(price.finalPrice)}
-                </span>
+                                    {formatMoney(price.finalPrice)}
+                                </span>
                             </div>
                         </div>
 
@@ -246,10 +247,10 @@ export function ServicePricingCard({
                             <Badge variant="outline" className="w-fit gap-1.5 py-1 text-xs">
                                 <Receipt className="h-3.5 w-3.5" />
                                 <span>
-                  {price.commType === "PERCENTAGE"
-                      ? `${computeCommissionDisplay(price, currencySymbol)} Fee`
-                      : `${computeCommissionDisplay(price, currencySymbol)} Service Fee`}
-                </span>
+                                    {price.commType === "PERCENTAGE"
+                                        ? `${computeCommissionDisplay(price, currencySymbol)} Fee`
+                                        : `${computeCommissionDisplay(price, currencySymbol)} Service Fee`}
+                                </span>
                             </Badge>
                         )}
                     </div>
@@ -260,19 +261,19 @@ export function ServicePricingCard({
                             <div className="flex items-center justify-between">
                                 <span className="text-muted-foreground">Base Service Fee</span>
                                 <span className="font-medium tabular-nums">
-                  {currencySymbol}
+                                    {currencySymbol}
                                     {formatMoney(price.amount)}
-                </span>
+                                </span>
                             </div>
 
                             <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">
-                  Commission (
-                    {price.commType === "PERCENTAGE" ? "Percentage" : "Fixed"})
-                </span>
+                                <span className="text-muted-foreground">
+                                    Commission (
+                                    {price.commType === "PERCENTAGE" ? "Percentage" : "Fixed"})
+                                </span>
                                 <span className="font-medium tabular-nums">
-                  {computeCommissionDisplay(price, currencySymbol)}
-                </span>
+                                    {computeCommissionDisplay(price, currencySymbol)}
+                                </span>
                             </div>
 
                             <Separator />
@@ -280,9 +281,9 @@ export function ServicePricingCard({
                             <div className="flex items-center justify-between font-semibold">
                                 <span>Final Amount</span>
                                 <span className="text-primary tabular-nums">
-                  {currencySymbol}
+                                    {currencySymbol}
                                     {formatMoney(price.finalPrice)}
-                </span>
+                                </span>
                             </div>
                         </div>
                     )}
@@ -295,9 +296,9 @@ export function ServicePricingCard({
                                     key={idx}
                                     className="text-foreground/90 flex items-center gap-2.5 text-sm"
                                 >
-                  <span className="bg-primary/10 text-primary flex h-5 w-5 shrink-0 items-center justify-center rounded-full">
-                    <Check className="h-3 w-3" />
-                  </span>
+                                    <span className="bg-primary/10 text-primary flex h-5 w-5 shrink-0 items-center justify-center rounded-full">
+                                        <Check className="h-3 w-3" />
+                                    </span>
                                     <span>{feat.label}</span>
                                 </li>
                             ))}
@@ -319,12 +320,16 @@ export function ServicePricingCard({
                                 <ArrowRight className="h-4 w-4" />
                             </Button>
                         ) : (
-                            <Button  className="w-full gap-2 sm:w-auto">
-                                <Link href={targetHref}>
-                                    <span>{ctaLabel}</span>
-                                    <ArrowRight className="h-4 w-4" />
-                                </Link>
-                            </Button>
+                            <Link
+                                href={targetHref}
+                                className={cn(
+                                    buttonVariants({ variant: "default" }),
+                                    "w-full gap-2 sm:w-auto"
+                                )}
+                            >
+                                <span>{ctaLabel}</span>
+                                <ArrowRight className="h-4 w-4" />
+                            </Link>
                         ))}
                 </CardFooter>
             </Card>

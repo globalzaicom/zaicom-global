@@ -4,8 +4,8 @@ import { inferRouterOutputs, TRPCError } from "@trpc/server";
 import { verifyPaymentSchema } from "@/lib/types/razorpay";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { roleParser } from "@/lib/helpers/role";
-import {orderFilterSchema} from "@/lib/types/order";
+import { hasRole } from "@/lib/helpers/role";
+import { orderFilterSchema } from "@/lib/types/order";
 
 export const orderRouter = createTRPCRouter({
     verifyPayment: protectedProcedure
@@ -37,7 +37,6 @@ export const orderRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "order": ["read"]
                         }
@@ -51,7 +50,11 @@ export const orderRouter = createTRPCRouter({
                     });
                 }
 
-                const role = roleParser(ctx.session.user.role);
+                const rawSessionRole = ctx.session.user.role;
+                const isAdmin = hasRole(rawSessionRole, "admin"); // true
+                const isMerchant = hasRole(rawSessionRole, "merchant"); // true
+                const isUser = hasRole(rawSessionRole, "user");
+                const role = isAdmin ? "admin" : isMerchant ? "merchant" : isUser ? "user" : undefined
                 if (!role) {
                     throw new TRPCError({
                         code: "FORBIDDEN",
@@ -80,7 +83,6 @@ export const orderRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "order": ["read"]
                         }
@@ -94,7 +96,11 @@ export const orderRouter = createTRPCRouter({
                     });
                 }
 
-                const role = roleParser(ctx.session.user.role);
+                const rawSessionRole = ctx.session.user.role;
+                const isAdmin = hasRole(rawSessionRole, "admin"); // true
+                const isMerchant = hasRole(rawSessionRole, "merchant"); // true
+                const isUser = hasRole(rawSessionRole, "user");
+                const role = isAdmin ? "admin" : isMerchant ? "merchant" : isUser ? "user" : undefined
                 if (!role) {
                     throw new TRPCError({
                         code: "FORBIDDEN",
@@ -124,7 +130,6 @@ export const orderRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "document": ["read"]
                         }
@@ -138,7 +143,11 @@ export const orderRouter = createTRPCRouter({
                     });
                 }
 
-                const role = roleParser(ctx.session.user.role);
+                const rawSessionRole = ctx.session.user.role;
+                const isAdmin = hasRole(rawSessionRole, "admin"); // true
+                const isMerchant = hasRole(rawSessionRole, "merchant"); // true
+                const isUser = hasRole(rawSessionRole, "user");
+                const role = isAdmin ? "admin" : isMerchant ? "merchant" : isUser ? "user" : undefined
                 if (!role) {
                     throw new TRPCError({
                         code: "FORBIDDEN",
@@ -164,13 +173,12 @@ export const orderRouter = createTRPCRouter({
             }
         }),
 
-    filterOrder:protectedProcedure.input(orderFilterSchema).query(async ({ input, ctx }) => {
-        try{
+    filterOrder: protectedProcedure.input(orderFilterSchema).query(async ({ input, ctx }) => {
+        try {
             const user = ctx.session.user;
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
-                    role: roleParser(user.role),
                     permissions: {
                         "order": ["read"]
                     }
@@ -184,7 +192,11 @@ export const orderRouter = createTRPCRouter({
                 });
             }
 
-            const role = roleParser(ctx.session.user.role);
+            const rawSessionRole = ctx.session.user.role;
+            const isAdmin = hasRole(rawSessionRole, "admin"); // true
+            const isMerchant = hasRole(rawSessionRole, "merchant"); // true
+            const isUser = hasRole(rawSessionRole, "user");
+            const role = isAdmin ? "admin" : isMerchant ? "merchant" : isUser ? "user" : undefined
             if (!role) {
                 throw new TRPCError({
                     code: "FORBIDDEN",
@@ -192,12 +204,12 @@ export const orderRouter = createTRPCRouter({
                 });
             }
             const orderService = new OrderService(ctx.db);
-            if(role === 'admin'){
+            if (role === 'admin') {
                 return orderService.filterOrders(input);
             }
-            return orderService.filterOrders(input,role, ctx.session.user.id);
+            return orderService.filterOrders(input, role, ctx.session.user.id);
 
-        }catch (error){
+        } catch (error) {
             if (error instanceof TRPCError) {
                 throw error;
             }
@@ -215,7 +227,6 @@ export const orderRouter = createTRPCRouter({
                 const hasPermission = await auth.api.userHasPermission({
                     body: {
                         userId: user.id,
-                        role: roleParser(user.role),
                         permissions: {
                             "payment": ["create"]
                         }
@@ -228,16 +239,20 @@ export const orderRouter = createTRPCRouter({
                         message: "You do not have permission to create a order."
                     });
                 }
-                const role = roleParser(ctx.session.user.role);
-                if(!role){
+                const rawSessionRole = ctx.session.user.role;
+                const isAdmin = hasRole(rawSessionRole, "admin"); // true
+                const isMerchant = hasRole(rawSessionRole, "merchant"); // true
+                const isUser = hasRole(rawSessionRole, "user");
+                const role = isAdmin ? "admin" : isMerchant ? "merchant" : isUser ? "user" : undefined
+                if (!role) {
                     throw new TRPCError({
-                        code:"NOT_FOUND",
-                        message:"Role not found"
+                        code: "NOT_FOUND",
+                        message: "Role not found"
                     })
                 }
-                return await ctx.db.$transaction(async (db)=>{
+                return await ctx.db.$transaction(async (db) => {
                     const orderService = new OrderService(db);
-                    if(role === 'merchant') {
+                    if (role === 'merchant') {
                         return await orderService.createExistingOrderPayment(input, ctx.session.user.id, ctx.session.user.id);
                     }
                     return await orderService.createExistingOrderPayment(input, ctx.session.user.id);
