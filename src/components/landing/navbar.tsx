@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
   { label: "Services", href: "/services" },
@@ -43,21 +44,24 @@ export function Navbar() {
 
         {/* Desktop Action Buttons */}
         <div className="hidden sm:flex items-center gap-2.5">
-          <Button
-            nativeButton={false}
-            render={<Link href="/auth/sign-in" />}
-            variant="outline"
-            className="rounded-full px-5 h-9 text-xs font-semibold"
+          <Link
+            href="/auth/sign-in"
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "rounded-full px-5 h-9 text-xs font-semibold text-foreground dark:text-white"
+            )}
           >
             Login
-          </Button>
-          <Button
-            nativeButton={false}
-            render={<Link href="#contact" />}
-            className="rounded-full px-5 h-9 text-xs font-semibold shadow-xs"
+          </Link>
+          <Link
+            href="#contact"
+            className={cn(
+              buttonVariants({ variant: "default" }),
+              "rounded-full px-5 h-9 text-xs font-semibold shadow-xs"
+            )}
           >
             Talk to an Expert
-          </Button>
+          </Link>
         </div>
 
         {/* Mobile Menu Toggle */}
@@ -90,21 +94,26 @@ export function Navbar() {
           </nav>
 
           <div className="flex flex-col sm:hidden gap-2 pt-2 border-t border-border">
-            <Button
-              nativeButton={false}
-              render={<Link href="/login" onClick={() => setMobileOpen(false)} />}
-              variant="outline"
-              className="w-full rounded-full h-9 text-xs font-semibold"
+            <Link
+              href="/auth/sign-in"
+              onClick={() => setMobileOpen(false)}
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "w-full rounded-full h-9 text-xs font-semibold"
+              )}
             >
               Login
-            </Button>
-            <Button
-              nativeButton={false}
-              render={<Link href="#contact" onClick={() => setMobileOpen(false)} />}
-              className="w-full rounded-full h-9 text-xs font-semibold shadow-xs"
+            </Link>
+            <Link
+              href="#contact"
+              onClick={() => setMobileOpen(false)}
+              className={cn(
+                buttonVariants({ variant: "default" }),
+                "w-full rounded-full h-9 text-xs font-semibold shadow-xs"
+              )}
             >
               Talk to an Expert
-            </Button>
+            </Link>
           </div>
         </div>
       )}

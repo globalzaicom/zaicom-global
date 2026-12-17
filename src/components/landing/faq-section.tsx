@@ -1,37 +1,44 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
 import { FAQS } from "./data";
 
 export function FaqSection() {
   return (
-    <section id="faq" className="py-14 md:py-20 bg-white">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6">
-        <div className="text-center space-y-2 mb-8">
-          <p className="text-xs font-medium text-slate-400">Need clarity?</p>
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#2d323e] tracking-tight">
+    <section id="faq" className="w-full bg-background py-16 md:py-24">
+      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="mb-10 flex flex-col items-center space-y-3 text-center">
+          <Badge variant="secondary" className="font-medium">
+            Need clarity?
+          </Badge>
+          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Frequently asked questions
           </h2>
+          <p className="max-w-xl text-sm text-muted-foreground sm:text-base">
+            Quick answers to common questions about our services, process, and
+            pricing.
+          </p>
         </div>
 
-        <Accordion className="space-y-3 border-none">
+        {/* Accordion */}
+        <Accordion  className="w-full space-y-3">
           {FAQS.map((item, idx) => (
             <AccordionItem
               key={item.q}
               value={`faq-${idx}`}
-              className="rounded-xl border border-slate-200/90 bg-white px-4 data-[open]:border-[#7364e8]/40"
+              className="rounded-xl border border-border bg-card px-5 shadow-xs transition-colors data-[state=open]:border-primary/40"
             >
-              <AccordionTrigger className="py-3.5 text-left text-xs sm:text-sm font-medium text-slate-700 hover:no-underline justify-start gap-2.5 [&>svg]:hidden group">
-                <ChevronDown className="h-4 w-4 text-slate-400 shrink-0 transition-transform duration-200 group-data-[panel-open]:rotate-180" />
-                <span>{item.q}</span>
+              <AccordionTrigger className="py-4 text-left text-sm font-semibold text-foreground hover:no-underline sm:text-base">
+                {item.q}
               </AccordionTrigger>
-              <AccordionContent className="pb-4 pl-6.5 text-xs sm:text-sm text-slate-500 leading-relaxed">
+              <AccordionContent className="pb-5 text-sm leading-relaxed text-muted-foreground">
                 {item.a}
               </AccordionContent>
             </AccordionItem>
