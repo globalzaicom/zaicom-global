@@ -103,6 +103,7 @@
   "devDependencies": {
     "@react-email/ui": "^6.11.17",
     "@tailwindcss/turbopack": "4.3.3",
+    "@tanstack/react-query-devtools": "^5.108.7",
     "@types/lodash.throttle": "^4.1.9",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
