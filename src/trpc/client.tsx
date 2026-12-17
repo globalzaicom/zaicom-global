@@ -9,7 +9,6 @@ import { useState } from 'react';
 import { makeQueryClient } from '@/trpc/query-client';
 import type { AppRouter } from '@/server/api/root';
 import superjson from 'superjson';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 
 export const { TRPCProvider, useTRPC } =  createTRPCContext<AppRouter>();
 
@@ -67,9 +66,7 @@ export function TRPCReactProvider(
     >
       {props.children}
 
-      {process.env.NODE_ENV === "development" && (
-        <ReactQueryDevtools initialIsOpen={false} />
-      )}
+      
     </TRPCProvider>
   </QueryClientProvider>
 );
