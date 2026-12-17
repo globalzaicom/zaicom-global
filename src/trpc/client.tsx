@@ -60,11 +60,17 @@ export function TRPCReactProvider(
   );
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {props.children}
-         <ReactQueryDevtools initialIsOpen={false} />
-      </TRPCProvider>
-    </QueryClientProvider>
-  );
+  <QueryClientProvider client={queryClient}>
+    <TRPCProvider
+      trpcClient={trpcClient}
+      queryClient={queryClient}
+    >
+      {props.children}
+
+      {process.env.NODE_ENV === "development" && (
+        <ReactQueryDevtools initialIsOpen={false} />
+      )}
+    </TRPCProvider>
+  </QueryClientProvider>
+);
 }
