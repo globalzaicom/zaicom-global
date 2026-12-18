@@ -3,7 +3,7 @@ import { Navbar } from "@/components/landing/navbar";
 import { HeroSection } from "@/components/landing/hero-section";
 import { ServicesSection } from "@/components/landing/services-section";
 import { StatsStrip } from "@/components/landing/stats-strip";
-import { PackagesSection } from "@/components/landing/packages-section";
+// import { PackagesSection } from "@/components/landing/packages-section";
 import { PartnerBanner } from "@/components/landing/partner-banner";
 import { FaqSection } from "@/components/landing/faq-section";
 import { Footer } from "@/components/landing/footer";
