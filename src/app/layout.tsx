@@ -12,6 +12,7 @@ import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FormProvider } from "@/components/providers/form-provider";
 import { RazorpayProvider } from "@/components/providers/razorpay-provider";
+import { SITE_URL } from "@/lib/site";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -28,21 +29,27 @@ const geistMono = Geist_Mono({
 const siteName = "Zaicom Global";
 
 const siteTitle =
-  "GST, ITR Filing & Company Registration in India | Zaicom Global";
+  "GST Registration, ITR Filing & Company Registration | Zaicom Global";
 
 const siteDescription =
-  "Get online help with GST registration, income tax returns, company formation and bookkeeping across India. Request a quote before work begins.";
+  "Get expert assistance with GST registration, ITR filing, company registration, bookkeeping and business compliance across India. Request a quote online.";
+
 const ogImage = "/images/og-default.png";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL!),
+const ogImageAlt =
+  "Zaicom Global - Business Registration, Taxation and Compliance Services";
 
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+
+  // Basic metadata
   title: {
     default: siteTitle,
     template: `%s | ${siteName}`,
   },
 
   description: siteDescription,
+
   applicationName: siteName,
   creator: siteName,
   publisher: siteName,
@@ -52,6 +59,7 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
+
     googleBot: {
       index: true,
       follow: true,
@@ -87,13 +95,14 @@ export const metadata: Metadata = {
     siteName,
     title: siteTitle,
     description: siteDescription,
+
     images: [
       {
         url: ogImage,
         type: "image/png",
         width: 1200,
         height: 630,
-        alt: "Zaicom Global - Business Registration, Taxation and Compliance Services",
+        alt: ogImageAlt,
       },
     ],
   },
@@ -103,15 +112,17 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: siteTitle,
     description: siteDescription,
+
     images: [
       {
         url: ogImage,
-        alt: "Zaicom Global Business Services",
+        alt: ogImageAlt,
       },
     ],
   },
 
-  // Prevent automatic contact information detection
+  
+  // Prevent automatic contact detection
   formatDetection: {
     telephone: false,
     email: false,
