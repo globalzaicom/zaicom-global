@@ -17,7 +17,7 @@ export default function Page() {
         <HeroSection />
         <ServicesSection />
         <StatsStrip />
-        <PackagesSection />
+        {/* <PackagesSection /> */}
         <PartnerBanner />
         <FaqSection />
       </main>
