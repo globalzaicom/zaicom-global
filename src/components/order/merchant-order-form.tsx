@@ -448,9 +448,12 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
   const priceBreakdown = useMemo(() => {
     if (!currentPrice) return null;
 
-    const baseAmount = Number(currentPrice.amount);
-    const rawCommValue = Number(currentPrice.commValue);
-    const finalAmount = Number(currentPrice.finalPrice);
+    const baseAmount = Number(currentPrice.amount) || 0;
+    const rawCommValue = Number(currentPrice.commValue) || 0;
+    const rawGstRate = Math.min(
+      100,
+      Math.max(0, Number(currentPrice.gstRate ?? 0))
+    );
 
     const isPercentage =
       String(currentPrice.commType).toUpperCase() === "PERCENTAGE";
@@ -459,15 +462,37 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
       ? (baseAmount * rawCommValue) / 100
       : rawCommValue;
 
+    // Final price breakdown: Base + Commission only (GST excluded)
+    const finalPriceRupees = baseAmount + commissionRupees;
+
+    // Merchant pays: Base + GST%
+    const baseGstRupees = (baseAmount * rawGstRate) / 100;
+    const baseWithGstRupees = baseAmount + baseGstRupees;
+
+    // Customer gives you: Final Price + GST%
+    const finalGstRupees = (finalPriceRupees * rawGstRate) / 100;
+    const customerGivesYouRupees = finalPriceRupees + finalGstRupees;
+
+    const gstRateLabel = `${
+      Number.isInteger(rawGstRate)
+        ? rawGstRate
+        : Number(rawGstRate.toFixed(2))
+    }%`;
+
     const commissionLabel = isPercentage
       ? `Commission (${rawCommValue}%)`
       : `Commission (₹${formatINR(rawCommValue)} Fixed)`;
 
     return {
-      merchantPayable: formatINR(baseAmount),
+      baseAmount: formatINR(baseAmount),
+      baseGstAmount: formatINR(baseGstRupees),
+      baseWithGst: formatINR(baseWithGstRupees),
       commissionAmount: formatINR(commissionRupees),
       commissionLabel,
-      customerPayable: formatINR(finalAmount),
+      finalPrice: formatINR(finalPriceRupees),
+      finalGstAmount: formatINR(finalGstRupees),
+      customerGivesYou: formatINR(customerGivesYouRupees),
+      gstRateLabel,
     };
   }, [currentPrice]);
 
@@ -1115,49 +1140,82 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
 
       <CardFooter className="flex flex-col gap-4 bg-muted/20 py-4">
         {/* Price Breakdown */}
-        <div className="w-full rounded-lg border border-border/60 bg-card p-3">
+        <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
           {isLoadingPrice ? (
-            <div className="flex items-center justify-center gap-2 py-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" />
+            <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
               Loading pricing breakdown...
             </div>
           ) : priceBreakdown ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {/* Merchant Pays (amount) */}
-              <div className="flex flex-col">
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  You Pay (Base Amount)
-                </span>
-                <span className="inline-flex items-center text-sm font-semibold tabular-nums text-foreground">
-                  <IndianRupee className="size-3.5" />
-                  {priceBreakdown.merchantPayable}
-                </span>
+            <div className="divide-y divide-border">
+              {/* Top Row: Merchant Cost vs. Customer Collection */}
+              <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                <div className="flex items-center justify-between gap-3 bg-muted/30 px-4 py-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-[11px] font-semibold tracking-wide text-foreground uppercase">
+                      You Pay (Base + GST {priceBreakdown.gstRateLabel})
+                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground tabular-nums">
+                      ₹{priceBreakdown.baseAmount} + ₹{priceBreakdown.baseGstAmount} GST
+                    </p>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center text-base font-bold text-foreground tabular-nums">
+                    <IndianRupee className="size-4" />
+                    {priceBreakdown.baseWithGst}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 bg-primary/5 px-4 py-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-[11px] font-semibold tracking-wide text-primary uppercase">
+                      Customer Gives You
+                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground tabular-nums">
+                      Final ₹{priceBreakdown.finalPrice} + ₹{priceBreakdown.finalGstAmount} GST ({priceBreakdown.gstRateLabel})
+                    </p>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center text-lg font-bold text-foreground tabular-nums">
+                    <IndianRupee className="size-4" />
+                    {priceBreakdown.customerGivesYou}
+                  </span>
+                </div>
               </div>
 
-              {/* Commission (commValue) */}
-              <div className="flex flex-col sm:border-x sm:border-border/60 sm:px-3">
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  {priceBreakdown.commissionLabel}
-                </span>
-                <span className="inline-flex items-center text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                  + <IndianRupee className="size-3.5" />
-                  {priceBreakdown.commissionAmount}
-                </span>
-              </div>
+              {/* Bottom Row: Aligned Line-Item Math (Base + Commission = Final Price) */}
+              <div className="grid grid-cols-3 divide-x divide-border px-1 py-2.5">
+                <div className="flex flex-col items-start justify-center px-3">
+                  <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                    Base
+                  </span>
+                  <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-foreground tabular-nums sm:text-sm">
+                    <IndianRupee className="size-3.5" />
+                    {priceBreakdown.baseAmount}
+                  </span>
+                </div>
 
-              {/* Customer Pays Merchant (finalPrice) */}
-              <div className="flex flex-col sm:items-end">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                  User Gives You (Final Price)
-                </span>
-                <span className="inline-flex items-center text-base font-bold tabular-nums text-foreground">
-                  <IndianRupee className="size-4" />
-                  {priceBreakdown.customerPayable}
-                </span>
+                <div className="flex flex-col items-center justify-center px-3 text-center">
+                  <span className="truncate text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                    {priceBreakdown.commissionLabel}
+                  </span>
+                  <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-foreground tabular-nums sm:text-sm">
+                    +<IndianRupee className="size-3.5" />
+                    {priceBreakdown.commissionAmount}
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-end justify-center px-3 text-right">
+                  <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                    Final Price
+                  </span>
+                  <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-primary tabular-nums sm:text-sm">
+                    =<IndianRupee className="size-3.5" />
+                    {priceBreakdown.finalPrice}
+                  </span>
+                </div>
               </div>
             </div>
           ) : (
-            <div className="text-center text-xs text-muted-foreground">
+            <div className="py-6 text-center text-xs text-muted-foreground">
               Pricing unavailable for this service
             </div>
           )}

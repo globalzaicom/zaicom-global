@@ -27,7 +27,8 @@ export class PriceService {
                 commType: data.commType,
                 commValue: data.commValue,
                 finalPrice: data.finalPrice,
-                serviceId: serviceId
+                serviceId: serviceId,
+                gstRate:data.gst
             },
         });
 

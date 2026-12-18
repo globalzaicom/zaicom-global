@@ -58,6 +58,11 @@ function formatCurrency(value: DecimalLike): string {
     }).format(toNumber(value));
 }
 
+function formatGstRate(value: DecimalLike): string {
+    const rate = toNumber(value);
+    return `${Number.isInteger(rate) ? rate : Number(rate.toFixed(2))}%`;
+}
+
 export function ListPrice({ serviceId }: ListPriceProps) {
     const trpc = useTRPC();
     const queryClient = useQueryClient();
@@ -129,8 +134,8 @@ export function ListPrice({ serviceId }: ListPriceProps) {
                             )}
                         </div>
                         <CardDescription className="text-sm">
-                            Manage base amounts, commissions, and the active price for this
-                            service.
+                            Manage base amounts, commissions, GST rates, and merchant vs. user
+                            payable totals.
                         </CardDescription>
                     </div>
                 </div>
@@ -192,13 +197,15 @@ export function ListPrice({ serviceId }: ListPriceProps) {
                         </p>
                     </div>
                 ) : (
-                    <div className="border-border/60 overflow-hidden rounded-xl border">
+                    <div className="border-border/60 overflow-x-auto rounded-xl border">
                         <Table>
                             <TableHeader className="bg-muted/35">
                                 <TableRow className="hover:bg-transparent">
                                     <TableHead className="font-semibold">Base Amount</TableHead>
                                     <TableHead className="font-semibold">Commission</TableHead>
-                                    <TableHead className="font-semibold">Final Price</TableHead>
+                                    <TableHead className="font-semibold">GST</TableHead>
+                                    <TableHead className="font-semibold">Merchant Pays</TableHead>
+                                    <TableHead className="font-semibold">User Pays</TableHead>
                                     <TableHead className="font-semibold">Status</TableHead>
                                     <TableHead className="text-right font-semibold">
                                         Action
@@ -210,8 +217,27 @@ export function ListPrice({ serviceId }: ListPriceProps) {
                                     const isRowActivating =
                                         markActivePriceMutation.isPending &&
                                         activatingPriceId === price.id;
+
+                                    const baseAmount = toNumber(price.amount);
                                     const commNum = toNumber(price.commValue);
+                                    const gstRate = Math.min(
+                                        100,
+                                        Math.max(0, toNumber(price.gstRate))
+                                    );
                                     const isPercentage = price.commType === "PERCENTAGE";
+
+                                    const commissionRupees = isPercentage
+                                        ? (baseAmount * commNum) / 100
+                                        : commNum;
+                                    const finalPrice = toNumber(price.finalPrice);
+
+                                    // Merchant pays: Base + GST%
+                                    const merchantGst = (baseAmount * gstRate) / 100;
+                                    const merchantPays = baseAmount + merchantGst;
+
+                                    // User pays: Final Price + GST%
+                                    const userGst = (finalPrice * gstRate) / 100;
+                                    const userPays = finalPrice + userGst;
 
                                     return (
                                         <TableRow
@@ -223,22 +249,53 @@ export function ListPrice({ serviceId }: ListPriceProps) {
                                             }
                                         >
                                             <TableCell className="text-foreground font-medium tabular-nums">
-                                                {formatCurrency(price.amount)}
+                                                {formatCurrency(baseAmount)}
                                             </TableCell>
                                             <TableCell className="tabular-nums">
-                        <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs sm:text-sm">
-                          {isPercentage ? (
-                              <>
-                                  <Percent className="size-3.5 shrink-0" />
-                                  <span>{commNum}%</span>
-                              </>
-                          ) : (
-                              <span>{formatCurrency(price.commValue)}</span>
-                          )}
-                        </span>
+                                                <div className="flex flex-col">
+                                                    <span className="text-foreground inline-flex items-center gap-1 text-xs font-medium sm:text-sm">
+                                                        {isPercentage ? (
+                                                            <>
+                                                                <Percent className="size-3.5 shrink-0" />
+                                                                <span>{commNum}%</span>
+                                                            </>
+                                                        ) : (
+                                                            <span>{formatCurrency(commNum)}</span>
+                                                        )}
+                                                    </span>
+                                                    <span className="text-muted-foreground text-[11px]">
+                                                        +{formatCurrency(commissionRupees)}
+                                                    </span>
+                                                </div>
                                             </TableCell>
-                                            <TableCell className="text-foreground font-semibold tabular-nums">
-                                                {formatCurrency(price.finalPrice)}
+                                            <TableCell className="tabular-nums">
+                                                <Badge
+                                                    variant="outline"
+                                                    className="rounded-md px-2 py-0.5 text-xs font-medium"
+                                                >
+                                                    {formatGstRate(gstRate)}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="tabular-nums">
+                                                <div className="flex flex-col">
+                                                    <span className="text-foreground font-semibold">
+                                                        {formatCurrency(merchantPays)}
+                                                    </span>
+                                                    <span className="text-muted-foreground text-[11px]">
+                                                        Base + {formatCurrency(merchantGst)} GST
+                                                    </span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="tabular-nums">
+                                                <div className="flex flex-col">
+                                                    <span className="text-primary font-semibold">
+                                                        {formatCurrency(userPays)}
+                                                    </span>
+                                                    <span className="text-muted-foreground text-[11px]">
+                                                        {formatCurrency(finalPrice)} +{" "}
+                                                        {formatCurrency(userGst)} GST
+                                                    </span>
+                                                </div>
                                             </TableCell>
                                             <TableCell>
                                                 {price.isActive ? (
@@ -272,8 +329,8 @@ export function ListPrice({ serviceId }: ListPriceProps) {
                                                         <Loader2 className="mr-1.5 size-3.5 animate-spin" />
                                                     )}
                                                     <span>
-                            {price.isActive ? "Current Active" : "Set Active"}
-                          </span>
+                                                        {price.isActive ? "Current Active" : "Set Active"}
+                                                    </span>
                                                 </Button>
                                             </TableCell>
                                         </TableRow>

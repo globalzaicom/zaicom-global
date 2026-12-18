@@ -101,6 +101,15 @@ interface FileUploadSuccessItem {
   result?: FileUploadItemResult;
 }
 
+function formatINR(val: unknown): string {
+  const num = Number(val);
+  if (Number.isNaN(num)) return String(val ?? "0.00");
+  return num.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 /**
  * Normalizes `@/components/file-upload` `onSuccess` item into `createDocumentSchema`.
  * Handles wrapped (`item.result.data`), semi-wrapped (`item.data` / `item.result`),
@@ -418,14 +427,30 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
     );
   };
 
-  const formattedFinalPrice = useMemo(() => {
+  const priceBreakdown = useMemo(() => {
     if (!currentPrice?.finalPrice) return null;
-    const raw = Number(currentPrice.finalPrice);
-    if (Number.isNaN(raw)) return String(currentPrice.finalPrice);
-    return raw.toLocaleString("en-IN", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+
+    const finalPriceNum = Number(currentPrice.finalPrice) || 0;
+    const rawGstRate = Math.min(
+      100,
+      Math.max(0, Number(currentPrice.gstRate ?? 0))
+    );
+
+    const gstAmountNum = (finalPriceNum * rawGstRate) / 100;
+    const totalPayableNum = finalPriceNum + gstAmountNum;
+
+    const gstRateLabel = `${
+      Number.isInteger(rawGstRate)
+        ? rawGstRate
+        : Number(rawGstRate.toFixed(2))
+    }%`;
+
+    return {
+      finalPrice: formatINR(finalPriceNum),
+      gstRateLabel,
+      gstAmount: formatINR(gstAmountNum),
+      totalPayable: formatINR(totalPayableNum),
+    };
   }, [currentPrice]);
 
   return (
@@ -1028,8 +1053,55 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
 
       <Separator />
 
-      <CardFooter className="flex flex-wrap items-center justify-between gap-3 bg-muted/20 py-4">
-        <div className="flex items-center gap-3">
+      <CardFooter className="flex flex-col gap-4 bg-muted/20 py-4">
+        {/* Price Breakdown (Final Price + GST%) */}
+        <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+          {isLoadingPrice ? (
+            <div className="flex items-center justify-center gap-2 py-4 text-xs text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              Loading pricing breakdown...
+            </div>
+          ) : priceBreakdown ? (
+            <div className="grid grid-cols-3 divide-x divide-border">
+              <div className="flex flex-col items-start justify-center px-4 py-3">
+                <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                  Price
+                </span>
+                <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-foreground tabular-nums sm:text-sm">
+                  <IndianRupee className="size-3.5" />
+                  {priceBreakdown.finalPrice}
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center justify-center px-4 py-3 text-center">
+                <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                  GST ({priceBreakdown.gstRateLabel})
+                </span>
+                <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-foreground tabular-nums sm:text-sm">
+                  +<IndianRupee className="size-3.5" />
+                  {priceBreakdown.gstAmount}
+                </span>
+              </div>
+
+              <div className="flex flex-col items-end justify-center bg-primary/5 px-4 py-3 text-right">
+                <span className="text-[10px] font-semibold tracking-wider text-primary uppercase">
+                  Total Payable
+                </span>
+                <span className="mt-0.5 inline-flex items-center text-sm font-bold text-foreground tabular-nums sm:text-base">
+                  <IndianRupee className="size-4" />
+                  {priceBreakdown.totalPayable}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="py-4 text-center text-xs text-muted-foreground">
+              Pricing unavailable for this service
+            </div>
+          )}
+        </div>
+
+        {/* Navigation & Submit */}
+        <div className="flex w-full flex-wrap items-center justify-between gap-3">
           <form.Subscribe
             selector={(state) => [state.isSubmitting, state.isDirty]}
             children={([isSubmitting, isDirty]) => (
@@ -1047,90 +1119,67 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
             )}
           />
 
-          <Separator orientation="vertical" className="h-6" />
+          <div className="flex items-center gap-2.5">
+            {step > 1 && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handlePreviousStep}
+              >
+                Previous
+              </Button>
+            )}
 
-          <div className="flex flex-col">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Total Payable
-            </span>
-            {isLoadingPrice ? (
-              <span className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" />
-                Loading...
-              </span>
-            ) : formattedFinalPrice ? (
-              <span className="inline-flex items-center text-base font-bold tabular-nums text-foreground">
-                <IndianRupee className="size-4" />
-                {formattedFinalPrice}
-              </span>
+            {step < steps.length ? (
+              <form.Subscribe
+                selector={(state) =>
+                  [isStepValid(state.values, step), state.isSubmitting] as const
+                }
+                children={([currentStepValid, isSubmitting]) => (
+                  <Button
+                    type="button"
+                    onClick={handleNextStep}
+                    disabled={!currentStepValid || isSubmitting}
+                  >
+                    Next Step
+                  </Button>
+                )}
+              />
             ) : (
-              <span className="text-sm font-medium text-muted-foreground">
-                —
-              </span>
+              <form.Subscribe
+                selector={(state) =>
+                  [
+                    !isLoadingDocs &&
+                      createOrderStepSchema.safeParse(state.values).success &&
+                      hasAllRequiredDocuments(state.values.documents, docList),
+                    state.isSubmitting,
+                  ] as const
+                }
+                children={([isFormValid, isSubmitting]) => (
+                  <Button
+                    type="submit"
+                    form="user-order-form"
+                    disabled={!isFormValid || isSubmitting}
+                    onPointerDown={() => setCanSubmitForm(true)}
+                    onClick={() => setCanSubmitForm(true)}
+                    className="min-w-36 gap-2"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingCartPlus className="size-4" />
+                        Place Order
+                      </>
+                    )}
+                  </Button>
+                )}
+              />
             )}
           </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          {step > 1 && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handlePreviousStep}
-            >
-              Previous
-            </Button>
-          )}
-
-          {step < steps.length ? (
-            <form.Subscribe
-              selector={(state) =>
-                [isStepValid(state.values, step), state.isSubmitting] as const
-              }
-              children={([currentStepValid, isSubmitting]) => (
-                <Button
-                  type="button"
-                  onClick={handleNextStep}
-                  disabled={!currentStepValid || isSubmitting}
-                >
-                  Next Step
-                </Button>
-              )}
-            />
-          ) : (
-            <form.Subscribe
-              selector={(state) =>
-                [
-                  !isLoadingDocs &&
-                    createOrderStepSchema.safeParse(state.values).success &&
-                    hasAllRequiredDocuments(state.values.documents, docList),
-                  state.isSubmitting,
-                ] as const
-              }
-              children={([isFormValid, isSubmitting]) => (
-                <Button
-                  type="submit"
-                  form="user-order-form"
-                  disabled={!isFormValid || isSubmitting}
-                  onPointerDown={() => setCanSubmitForm(true)}
-                  onClick={() => setCanSubmitForm(true)}
-                  className="min-w-36 gap-2"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingCartPlus className="size-4" />
-                      Place Order
-                    </>
-                  )}
-                </Button>
-              )}
-            />
-          )}
         </div>
       </CardFooter>
     </Card>

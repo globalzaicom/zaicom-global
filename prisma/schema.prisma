@@ -184,14 +184,16 @@ model Price {
   serviceId String
   service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  // amount     = the base price the merchant/service charges
-  // commType   = how our commission is applied
-  // commValue  = the commission number: 10 means 10% if PERCENTAGE, or ₹10 if FIXED
-  // finalPrice = what the customer pays (amount + commission). Calculate it in ONE
+  // amount     = base price the merchant/service charges
+  // commType   = how commission is applied (PERCENTAGE | FIXED)
+  // commValue  = 10 means 10% if PERCENTAGE, or ₹10 if FIXED
+  // gstRate    = GST percentage (e.g., 18.00 for 18%, 0.00 if exempt)
+  // finalPrice = what the customer pays (taxable base + GST). Calculate in ONE
   //              place in code when creating the row, never by hand.
   amount     Decimal  @db.Decimal(10, 2)
   commType   CommType
   commValue  Decimal  @db.Decimal(10, 2)
+  gstRate    Decimal  @default(18.00) @db.Decimal(5, 2)
   finalPrice Decimal  @db.Decimal(10, 2)
 
   isActive  Boolean  @default(true)
@@ -199,10 +201,6 @@ model Price {
   updatedAt DateTime @updatedAt
   orders    Order[]
 
-  // Fast lookup of the active price for a service.
-  // To guarantee only ONE active price per service, add this in a raw SQL migration
-  // (Prisma can't express partial indexes). Quotes matter because columns are camelCase:
-  //   CREATE UNIQUE INDEX price_one_active_per_service ON "prices" ("serviceId") WHERE "isActive" = true;
   @@index([serviceId, isActive])
   @@map("prices")
 }
@@ -243,6 +241,7 @@ model Order {
   baseAmount       Decimal @db.Decimal(10, 2) // merchant's share
   commissionAmount Decimal @db.Decimal(10, 2) // our cut
   amount           Decimal @db.Decimal(10, 2) // what the customer paid
+  gstRate          Decimal @default(18.00) @db.Decimal(5, 2)
 
   // Current status stored directly on the order (fast reads).
   // Full history lives in OrderStatusHistory. Update both inside ONE prisma.$transaction.
@@ -254,8 +253,8 @@ model Order {
   payments   Payment[]
   history    OrderStatusHistory[]
   documents  OrderDocument[]
-  checkoutId String @unique
-  checkout   CheckoutDetail       @relation(fields: [checkoutId], references: [id],onDelete: Restrict)
+  checkoutId String               @unique
+  checkout   CheckoutDetail       @relation(fields: [checkoutId], references: [id], onDelete: Restrict)
 
   @@index([userId, createdAt])
   @@index([merchantId, createdAt])
@@ -294,7 +293,7 @@ model OrderStatusHistory {
 // What the customer typed in at checkout. Saved as a copy on the order, so changing
 // their profile later never changes an old order.
 model CheckoutDetail {
-  id     String  @id @default(uuid())
+  id    String @id @default(uuid())
   order Order?
 
   // Contact
@@ -391,15 +390,15 @@ enum PaymentStatus {
 // Provider fields are merged in here (no separate ProviderPayment table).
 // They're nullable because the row is created as PENDING before the provider responds.
 model Payment {
-  id                String           @id @default(uuid())
+  id                String          @id @default(uuid())
   userId            String
-  user              User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user              User            @relation(fields: [userId], references: [id], onDelete: Restrict)
   orderId           String
-  order             Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  amount            Decimal          @db.Decimal(10, 2)
-  currency          String           @default("INR")
-  txnId             String           @unique
-  status            PaymentStatus    @default(PENDING)
+  order             Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  amount            Decimal         @db.Decimal(10, 2)
+  currency          String          @default("INR")
+  txnId             String          @unique
+  status            PaymentStatus   @default(PENDING)
   provider          PaymentProvider
   providerPaymentId String?
 

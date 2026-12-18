@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "prices" ADD COLUMN     "gstRate" DECIMAL(5,2) NOT NULL DEFAULT 18.00;

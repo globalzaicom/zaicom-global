@@ -67,6 +67,7 @@ export class OrderService {
                 baseAmount: currentPrice.amount,
                 commissionAmount: currentPrice.commType=="FIXED"?currentPrice.commValue:Number(currentPrice.amount)*(Number(currentPrice.commValue)/100),
                 amount: currentPrice.finalPrice,
+                gstRate:currentPrice.gstRate,
                 checkoutId: checkout.id
             }
         })
@@ -77,7 +78,7 @@ export class OrderService {
         const paymentOrder = await this.razorpayService.createOrder({
             orderId: order.id,
             currency: "INR",
-            amount: merchantId ? Number(currentPrice.amount) : Number(currentPrice.finalPrice),
+            amount: merchantId ? Number(currentPrice.amount)+(Number(currentPrice.amount)*Number(currentPrice.gstRate)/100) : Number(currentPrice.finalPrice)+(Number(currentPrice.finalPrice)*Number(currentPrice.gstRate)/100),
             receipt: generateReceiptNo(30),
             userId: merchantId ? merchantId : data.userId,
             name: checkout.fullName,
@@ -91,7 +92,7 @@ export class OrderService {
             txnId: paymentOrder.id,
             provider: "RAZORPAY",
             currency: "INR",
-            amount: merchantId ? Number(currentPrice.amount) : Number(currentPrice.finalPrice),
+            amount: merchantId ? Number(currentPrice.amount)+(Number(currentPrice.amount)*Number(currentPrice.gstRate)/100) : Number(currentPrice.finalPrice)+(Number(currentPrice.finalPrice)*Number(currentPrice.gstRate)/100),
         })
 
         return {
@@ -348,7 +349,7 @@ export class OrderService {
         const paymentOrder = await this.razorpayService.createOrder({
             orderId: order.id,
             currency: "INR",
-            amount: merchantId ? Number(order.baseAmount) : Number(order.amount),
+            amount: merchantId ? Number(order.baseAmount)+(Number(order.baseAmount)*Number(order.gstRate)/100) : Number(order.amount)+(Number(order.amount)*Number(order.gstRate)/100),
             receipt: generateReceiptNo(30),
             userId: merchantId ? merchantId : userId,
             name: order.checkout.fullName,
@@ -362,7 +363,7 @@ export class OrderService {
             txnId: paymentOrder.id,
             provider: "RAZORPAY",
             currency: "INR",
-            amount: merchantId ? Number(order.baseAmount) : Number(order.amount),
+            amount: merchantId ? Number(order.baseAmount)+(Number(order.baseAmount)*Number(order.gstRate)/100) : Number(order.amount)+(Number(order.amount)*Number(order.gstRate)/100),
         })
 
         return paymentOrder

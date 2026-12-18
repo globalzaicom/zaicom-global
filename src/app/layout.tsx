@@ -6,14 +6,14 @@ import { TRPCReactProvider } from "@/trpc/client";
 import { ReactNode } from "react";
 import { AuthProviders } from "@/components/providers/auth-provider";
 
-import { ThemeProvider } from "next-themes"
-import { UploadConfig } from "@/components/upload-config"
-import { Toaster } from "@/components/ui/toast"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { ThemeProvider } from "next-themes";
+import { UploadConfig } from "@/components/upload-config";
+import { Toaster } from "@/components/ui/toast";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { FormProvider } from "@/components/providers/form-provider";
 import { RazorpayProvider } from "@/components/providers/razorpay-provider";
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -111,7 +111,6 @@ export const metadata: Metadata = {
     ],
   },
 
-
   // Prevent automatic contact information detection
   formatDetection: {
     telephone: false,
@@ -124,23 +123,36 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={cn("h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", inter.variable)}
+      className={cn(
+        "h-full",
+        "antialiased",
+        geistSans.variable,
+        geistMono.variable,
+        "font-sans",
+        inter.variable
+      )}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col"> <TRPCReactProvider>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <AuthProviders>
-            <UploadConfig><TooltipProvider><RazorpayProvider>{children}</RazorpayProvider></TooltipProvider></UploadConfig>
-            <Toaster />
-            <FormProvider />
-          </AuthProviders>
-        </ThemeProvider>
-      </TRPCReactProvider></body>
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <TRPCReactProvider>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <AuthProviders>
+              <UploadConfig>
+                <TooltipProvider>
+                  <RazorpayProvider>{children}</RazorpayProvider>
+                </TooltipProvider>
+              </UploadConfig>
+              <Toaster />
+              <FormProvider />
+            </AuthProviders>
+          </ThemeProvider>
+        </TRPCReactProvider>
+      </body>
     </html>
   );
 }

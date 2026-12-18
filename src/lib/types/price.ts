@@ -8,7 +8,8 @@ export const createPriceSchema = z.object({
     commType:commissionType,
     commValue:z.number().min(0),
     finalPrice:z.number().min(0),
-    isActive:z.boolean()
+    isActive:z.boolean(),
+    gst: z.number().min(0, "GST cannot be negative").max(100, "GST cannot exceed 100%"),
 })
 
 export const createPriceWithServiceIdSchema = z.object({
