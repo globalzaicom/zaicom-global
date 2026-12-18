@@ -1,6 +1,5 @@
 "use client";
 
-
 import { Combobox } from "@base-ui/react/combobox";
 import { Check, FolderOpen } from "lucide-react";
 
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/item";
 
 export interface CategoryComboItemProps {
+    id: string;
     name: string;
     slug: string;
     description?: string;
@@ -22,14 +22,15 @@ export interface CategoryComboItemProps {
 }
 
 export function CategoryItem({
-                                 name,
-                                 slug,
-                                 description,
-                                 className,
-                             }: CategoryComboItemProps) {
+    id,
+    name,
+    slug,
+    description,
+    className,
+}: CategoryComboItemProps) {
     return (
         <Combobox.Item
-            value={slug}
+            value={id}
             className={cn(
                 "group relative cursor-pointer rounded-lg outline-none select-none",
                 "data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
@@ -54,8 +55,8 @@ export function CategoryItem({
                     <div className="flex items-center gap-2">
                         <ItemTitle className="truncate">{name}</ItemTitle>
                         <span className="text-muted-foreground group-data-[highlighted]:text-accent-foreground/75 shrink-0 font-mono text-[11px]">
-              /{slug}
-            </span>
+                            /{slug}
+                        </span>
                     </div>
 
                     {description ? (

@@ -59,7 +59,10 @@ import {
     StepperNav,
     StepperTrigger,
 } from "@/components/reui/stepper";
-import { CategoryCombobox } from "@/components/combobox/category-combobox";
+import {
+    CategoryCombobox,
+    type CategorySummary,
+} from "@/components/combobox/category-combobox";
 import {
     createServiceStepSchema,
     type CreateServiceStepSchema,
@@ -74,24 +77,16 @@ import { useTRPC } from "@/trpc/client";
 
 interface CreateServiceFormProps {
     slug?: string;
+    initialCategory?: CategorySummary | null;
     onSuccess?: () => void;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
 }
 
 const steps = [
-    {
-        title: "Create Service",
-        icon: <Toolbox className="size-4" />,
-    },
-    {
-        title: "Documents Requirements",
-        icon: <Files className="size-4" />,
-    },
-    {
-        title: "Price",
-        icon: <IndianRupee className="size-4" />,
-    },
+    { title: "Create Service", icon: <Toolbox className="size-4" /> },
+    { title: "Documents Requirements", icon: <Files className="size-4" /> },
+    { title: "Price", icon: <IndianRupee className="size-4" /> },
 ];
 
 function computeFinalPrice(
@@ -132,11 +127,12 @@ function getStepSchema(stepNumber: number) {
 }
 
 export function CreateServiceFormDialog({
-                                            slug,
-                                            onSuccess,
-                                            open,
-                                            onOpenChange,
-                                        }: CreateServiceFormProps) {
+    slug,
+    initialCategory = null,
+    onSuccess,
+    open,
+    onOpenChange,
+}: CreateServiceFormProps) {
     const trpc = useTRPC();
 
     const [internalOpen, setInternalOpen] = useState(false);
@@ -147,7 +143,6 @@ export function CreateServiceFormDialog({
     const [step, setStep] = useState<number>(1);
     const [submitError, setSubmitError] = useState<string | null>(null);
 
-    // New document requirement draft state for Step 2
     const [docName, setDocName] = useState("");
     const [docDescription, setDocDescription] = useState("");
     const [docMimeType, setDocMimeType] =
@@ -156,27 +151,32 @@ export function CreateServiceFormDialog({
     const [docError, setDocError] = useState<string | null>(null);
 
     const normalizedSlug = slug?.trim() || undefined;
-    const isCategoryLocked = Boolean(normalizedSlug);
+    const isCategoryLocked = Boolean(normalizedSlug || initialCategory);
 
-    // Resolve `categoryId` from `slug` so it can be pre-selected and sent to backend
     const { data: slugCategoriesData } = useInfiniteQuery({
         ...trpc.public.category.filterCategories.infiniteQueryOptions(
             {
                 limit: 50,
                 direction: "forward",
+                search: normalizedSlug,
             },
             {
                 getNextPageParam: (lastPage) => lastPage.nextCursor,
                 initialCursor: undefined,
             }
         ),
-        enabled: Boolean(normalizedSlug),
+        enabled: Boolean(normalizedSlug && !initialCategory),
     });
 
-    const resolvedCategoryId =
-        slugCategoriesData?.pages
-            .flatMap((page) => page.categories)
-            .find((cat) => cat.slug === normalizedSlug)?.id ?? "";
+    const resolvedCategory: CategorySummary | null =
+        initialCategory ??
+        (normalizedSlug
+            ? slugCategoriesData?.pages
+                  .flatMap((page) => page.categories)
+                  .find((cat) => cat.slug === normalizedSlug) ?? null
+            : null);
+
+    const resolvedCategoryId = resolvedCategory?.id ?? "";
 
     const defaultValues: CreateServiceStepSchema = {
         service: {
@@ -206,9 +206,7 @@ export function CreateServiceFormDialog({
             onChange: createServiceStepSchema,
         },
         onSubmit: async ({ value }) => {
-            if (step !== steps.length) {
-                return;
-            }
+            if (step !== steps.length) return;
 
             const targetCategoryId =
                 resolvedCategoryId || value.service.categoryId?.trim() || undefined;
@@ -344,15 +342,11 @@ export function CreateServiceFormDialog({
         );
     };
 
-    const isStepValid = (values: CreateServiceStepSchema, stepNumber: number) => {
-        return getStepSchema(stepNumber).safeParse(values).success;
-    };
+    const isStepValid = (values: CreateServiceStepSchema, stepNumber: number) =>
+        getStepSchema(stepNumber).safeParse(values).success;
 
     const handleNextStep = () => {
-        const currentValues = form.state.values;
-        if (!isStepValid(currentValues, step)) {
-            return;
-        }
+        if (!isStepValid(form.state.values, step)) return;
         setSubmitError(null);
         setStep((prev) => Math.min(steps.length, prev + 1));
     };
@@ -454,7 +448,6 @@ export function CreateServiceFormDialog({
                                     void form.handleSubmit();
                                 }}
                             >
-                                {/* Step 1: CategoryCombobox First, Then Service Details */}
                                 {step === 1 && (
                                     <div className="space-y-5">
                                         <FieldGroup className="space-y-5">
@@ -472,10 +465,19 @@ export function CreateServiceFormDialog({
                                                             </FieldLabel>
                                                             <CategoryCombobox
                                                                 value={field.state.value ?? ""}
-                                                                onChange={(nextCategoryId) =>
-                                                                    field.handleChange(nextCategoryId)
-                                                                }
+                                                                onChange={(nextCategoryId) => {
+                                                                    field.handleChange(nextCategoryId);
+                                                                    field.handleBlur();
+                                                                }}
+                                                                onBlur={field.handleBlur}
                                                                 disabled={isCategoryLocked}
+                                                                initialCategory={resolvedCategory}
+                                                                fallbackLabel={
+                                                                    resolvedCategory?.name ??
+                                                                    (normalizedSlug
+                                                                        ? normalizedSlug.replace(/-/g, " ")
+                                                                        : undefined)
+                                                                }
                                                                 placeholder="Select a category..."
                                                             />
                                                             <FieldDescription>
@@ -668,7 +670,6 @@ export function CreateServiceFormDialog({
                                     </div>
                                 )}
 
-                                {/* Step 2: Document Requirements */}
                                 {step === 2 && (
                                     <div className="space-y-5">
                                         <div className="border-border/60 bg-muted/20 rounded-lg border p-4">
@@ -846,7 +847,6 @@ export function CreateServiceFormDialog({
                                     </div>
                                 )}
 
-                                {/* Step 3: Pricing */}
                                 {step === 3 && (
                                     <div className="space-y-5">
                                         <FieldGroup className="space-y-5">
