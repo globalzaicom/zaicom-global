@@ -1,30 +1,49 @@
 import type { MetadataRoute } from "next";
 
-export default function robots(): MetadataRoute.Robots {
-  const baseUrl = (
-    process.env.SITE_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    "https://zaicomglobal.com"
-  ).replace(/\/+$/, "");
+import { SITE_URL } from "@/lib/site";
 
+export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
+
         allow: "/",
+
         disallow: [
+          // API
           "/api/",
+
+          // Authentication
           "/auth/",
-          "/orders/",
-          "/settings/",
-          "/users/",
+
+          // Puck editor
           "/puck/",
-          "/**/add",
-          "/**/order",
-          "/**/settings",
+
+          // Orders
+          "/orders$",
+          "/orders/",
+
+          // Settings
+          "/settings$",
+          "/settings/",
+
+          // User management
+          "/users$",
+          "/users/",
+
+          // Category management
+          "/categories/add$",
+          "/categories/*/services/add$",
+
+          // Service management
+          "/services/add$",
+          "/services/*/order$",
+          "/services/*/settings$",
         ],
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

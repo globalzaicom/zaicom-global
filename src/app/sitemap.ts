@@ -1,134 +1,206 @@
 import type { MetadataRoute } from "next";
-import {prisma} from "@/lib/prisma";
+import { cacheLife, cacheTag } from "next/cache";
 
-// Optional: regenerate every hour if your catalog changes often
-// export const revalidate = 3600;
+import { prisma } from "@/lib/prisma";
+import { SITE_URL } from "@/lib/site";
 
-type SitemapRoute = {
-  slug: string;
-  updatedAt?: Date | string | null;
-};
+type SitemapEntry = MetadataRoute.Sitemap[number];
 
-type PuckSitemapRoute = {
-  path: string;
-  updatedAt?: Date | string | null;
-};
+// Routes that should never appear in the sitemap
+const PRIVATE_ROUTES = new Set([
+  "api",
+  "auth",
+  "orders",
+  "settings",
+  "users",
+  "puck",
+  "admin",
+  "dashboard",
+  "checkout",
+  "payment",
+]);
 
-function getBaseUrl(): string {
-  const raw =
-    process.env.SITE_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    "https://zaicomglobal.com";
+// Internal route segments
+const PRIVATE_SEGMENTS = new Set([
+  "add",
+  "edit",
+  "order",
+  "settings",
+]);
 
-  return raw.replace(/\/+$/, "");
+// Remove leading and trailing slashes
+function normalizePath(path: string): string {
+  return path.trim().replace(/^\/+|\/+$/g, "");
 }
 
-function toValidDate(value: Date | string | null | undefined, fallback: Date): Date {
-  if (!value) return fallback;
-  const parsed = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
-}
-
-async function getCategories(): Promise<SitemapRoute[]> {
-  try {
-    // Replace with your DB / tRPC server query, e.g.:
-    // return await db.select({ slug: categories.slug, updatedAt: categories.updatedAt }).from(categories);
-    return await prisma.category.findMany()
-  } catch (error) {
-    console.error("Failed to fetch categories for sitemap:", error);
-    return [];
+// Validate public paths
+function isPublicPath(path: string): boolean {
+  if (!path || /[?#\\]/.test(path)) {
+    return false;
   }
-}
 
-async function getServices(): Promise<SitemapRoute[]> {
-  try {
-    // Replace with your DB / tRPC server query (only published/public services)
-   
-   return await prisma.service.findMany()
-  } catch (error) {
-    console.error("Failed to fetch services for sitemap:", error);
-    return [];
+  const segments = path.split("/");
+
+  if (PRIVATE_ROUTES.has(segments[0])) {
+    return false;
   }
+
+  return !segments.some(
+    (segment) =>
+      !segment ||
+      segment === "." ||
+      segment === ".." ||
+      PRIVATE_SEGMENTS.has(segment),
+  );
 }
 
-async function getPuckPages(): Promise<PuckSitemapRoute[]> {
-  try {
-    // Replace with your DB / tRPC server query for published CMS pages
-    return await prisma.page.findMany()
-  } catch (error) {
-    console.error("Failed to fetch Puck pages for sitemap:", error);
-    return [];
-  }
-}
+// Fetch and generate cached sitemap
+async function getSitemap(): Promise<MetadataRoute.Sitemap> {
+  "use cache";
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = getBaseUrl();
-  const now = new Date();
+  cacheLife("hours");
+  cacheTag("sitemap");
 
-  const staticRoutes: MetadataRoute.Sitemap = [
-    {
-      url: `${baseUrl}/`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-    {
-      url: `${baseUrl}/categories`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/services`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
-  ];
+  // Fetch all required data in parallel
+  const [categories, services, pages] = await Promise.all([
+    prisma.category.findMany({
+      select: {
+        slug: true,
+        updatedAt: true,
+      },
+      orderBy: {
+        slug: "asc",
+      },
+    }),
 
-  const [categories, services, puckPages] = await Promise.all([
-    getCategories(),
-    getServices(),
-    getPuckPages(),
+    prisma.service.findMany({
+      where: {
+        isActive: true,
+      },
+      select: {
+        slug: true,
+        updatedAt: true,
+      },
+      orderBy: {
+        slug: "asc",
+      },
+    }),
+
+    prisma.page.findMany({
+      select: {
+        path: true,
+        updatedAt: true,
+      },
+      orderBy: {
+        path: "asc",
+      },
+    }),
   ]);
 
-  const categoryRoutes: MetadataRoute.Sitemap = categories.map((category) => ({
-    url: `${baseUrl}/categories/${encodeURIComponent(category.slug)}`,
-    lastModified: toValidDate(category.updatedAt, now),
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
+  // Prevent duplicate URLs
+  const routes = new Map<string, SitemapEntry>();
 
-  const serviceRoutes: MetadataRoute.Sitemap = services.map((service) => ({
-    url: `${baseUrl}/services/${encodeURIComponent(service.slug)}`,
-    lastModified: toValidDate(service.updatedAt, now),
-    changeFrequency: "monthly",
-    priority: 0.8,
-  }));
+  // Active services lookup
+  const activeServices = new Map(
+    services.map((service) => [
+      service.slug,
+      service.updatedAt,
+    ]),
+  );
 
-  const puckRoutes: MetadataRoute.Sitemap = puckPages
-    .map((page) => ({
-      cleanPath: page.path.replace(/^\/+|\/+$/g, ""),
-      updatedAt: page.updatedAt,
-    }))
-    .filter(
-      (page) =>
-        page.cleanPath.length > 0 &&
-        !page.cleanPath.startsWith("puck") &&
-        !page.cleanPath.startsWith("api") &&
-        !page.cleanPath.startsWith("auth")
-    )
-    .map((page) => ({
-      url: `${baseUrl}/${page.cleanPath}`,
-      lastModified: toValidDate(page.updatedAt, now),
-      changeFrequency: "monthly",
-      priority: 0.6,
-    }));
+  // Add unique routes and retain the latest modification date
+  function addRoute(path: string, lastModified?: Date): void {
+    const url = `${SITE_URL}${path}`;
 
-  return [
-    ...staticRoutes,
-    ...categoryRoutes,
-    ...serviceRoutes,
-    ...puckRoutes,
-  ];
+    const existing = routes.get(url);
+
+    if (
+      !existing ||
+      (lastModified &&
+        (!existing.lastModified ||
+          lastModified > new Date(existing.lastModified)))
+    ) {
+      routes.set(url, {
+        url,
+        ...(lastModified && { lastModified }),
+      });
+    }
+  }
+
+  // ----------------------------------------
+  // Static public routes
+  // ----------------------------------------
+
+  addRoute("/");
+  addRoute("/categories");
+  addRoute("/services");
+
+  // ----------------------------------------
+  // Category service listing pages
+  // ----------------------------------------
+
+  for (const category of categories) {
+    const slug = encodeURIComponent(category.slug);
+
+    addRoute(
+      `/categories/${slug}/services`,
+      category.updatedAt,
+    );
+  }
+
+  // ----------------------------------------
+  // Dynamic Puck CMS pages
+  // ----------------------------------------
+
+  for (const page of pages) {
+    const path = normalizePath(page.path);
+
+    if (!isPublicPath(path)) {
+      continue;
+    }
+
+    const segments = path.split("/");
+
+    // Service landing pages
+    if (segments[0] === "services") {
+      if (segments.length !== 2) {
+        continue;
+      }
+
+      const slug = segments[1];
+
+      const serviceUpdatedAt = activeServices.get(slug);
+
+      // Skip inactive or deleted services
+      if (!serviceUpdatedAt) {
+        continue;
+      }
+
+      // Use the latest modification date
+      // from Service and Puck Page
+      const lastModified = new Date(
+        Math.max(
+          serviceUpdatedAt.getTime(),
+          page.updatedAt.getTime(),
+        ),
+      );
+
+      addRoute(
+        `/services/${encodeURIComponent(slug)}`,
+        lastModified,
+      );
+
+      continue;
+    }
+
+    // Other public Puck pages
+    addRoute(`/${path}`, page.updatedAt);
+  }
+
+  return Array.from(routes.values());
+}
+
+// Next.js sitemap entry point
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  return getSitemap();
 }
