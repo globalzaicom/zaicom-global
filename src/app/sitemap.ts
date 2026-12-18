@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { caller } from "@/trpc/server";
+import {prisma} from "@/lib/prisma";
 
 // Optional: regenerate every hour if your catalog changes often
 // export const revalidate = 3600;
@@ -33,11 +33,7 @@ async function getCategories(): Promise<SitemapRoute[]> {
   try {
     // Replace with your DB / tRPC server query, e.g.:
     // return await db.select({ slug: categories.slug, updatedAt: categories.updatedAt }).from(categories);
-    const response = await caller.public.category.filterCategories({
-        limit:50,
-        direction:"forward"
-    })
-    return response.categories
+    return await prisma.category.findMany()
   } catch (error) {
     console.error("Failed to fetch categories for sitemap:", error);
     return [];
@@ -47,11 +43,8 @@ async function getCategories(): Promise<SitemapRoute[]> {
 async function getServices(): Promise<SitemapRoute[]> {
   try {
     // Replace with your DB / tRPC server query (only published/public services)
-    const response = await caller.public.service.filterServices({
-        limit:100,
-        direction:"forward"
-    })
-   return response.services
+   
+   return await prisma.service.findMany()
   } catch (error) {
     console.error("Failed to fetch services for sitemap:", error);
     return [];
@@ -61,7 +54,7 @@ async function getServices(): Promise<SitemapRoute[]> {
 async function getPuckPages(): Promise<PuckSitemapRoute[]> {
   try {
     // Replace with your DB / tRPC server query for published CMS pages
-    return [];
+    return await prisma.page.findMany()
   } catch (error) {
     console.error("Failed to fetch Puck pages for sitemap:", error);
     return [];
