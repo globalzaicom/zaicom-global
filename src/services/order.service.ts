@@ -65,7 +65,7 @@ export class OrderService {
                 serviceId: service.id,
                 priceId: currentPrice.id,
                 baseAmount: currentPrice.amount,
-                commissionAmount: currentPrice.commValue,
+                commissionAmount: currentPrice.commType=="FIXED"?currentPrice.commValue:Number(currentPrice.amount)*(Number(currentPrice.commValue)/100),
                 amount: currentPrice.finalPrice,
                 checkoutId: checkout.id
             }

@@ -56,7 +56,7 @@ import {
 } from "@/lib/types/order";
 import { useTRPC } from "@/trpc/client";
 import { RazorpayResponse } from "@/components/providers/razorpay-provider";
-import {useRouter} from "next/navigation";
+import { useRouter } from "next/navigation";
 
 interface UserOrderFormProps {
   serviceId: string;
@@ -73,29 +73,38 @@ interface RequiredDocumentItem {
   isRequired: boolean;
 }
 
+interface FileUploadItemData {
+  key?: string;
+  url?: string;
+  name?: string;
+  size?: number;
+  type?: string;
+}
+
 interface FileUploadItemResult {
   key?: string;
   url?: string;
   etag?: string;
-  data?: {
-    key?: string;
-    url?: string;
-    name?: string;
-  };
+  data?: FileUploadItemData;
 }
 
 interface FileUploadSuccessItem {
-  id: string;
-  name: string;
-  size: number;
-  type: string;
-  status: string;
+  id?: string;
+  name?: string;
+  size?: number;
+  type?: string;
+  status?: string;
+  key?: string;
+  url?: string;
   file?: File;
+  data?: FileUploadItemData;
   result?: FileUploadItemResult;
 }
 
 /**
  * Normalizes `@/components/file-upload` `onSuccess` item into `createDocumentSchema`.
+ * Handles wrapped (`item.result.data`), semi-wrapped (`item.data` / `item.result`),
+ * and flat (`item.key`) response shapes.
  */
 function normalizeUploadedDocument(
   reqDoc: RequiredDocumentItem,
@@ -112,10 +121,10 @@ function normalizeUploadedDocument(
   }
 
   const result = record.result;
-  const resultData = result?.data;
+  const resultData = result?.data ?? record.data;
   const nestedFile = record.file;
 
-  const key = result?.key ?? resultData?.key;
+  const key = resultData?.key ?? result?.key ?? record.key;
   if (!key) {
     return null;
   }
@@ -128,15 +137,18 @@ function normalizeUploadedDocument(
   );
 
   const mimeType = String(
-    record.type ??
+    resultData?.type ??
+      record.type ??
       nestedFile?.type ??
       reqDoc.mimeType ??
       "application/octet-stream"
   );
 
-  const sizeBytes = Number(record.size ?? nestedFile?.size ?? 0);
+  const sizeBytes = Number(
+    resultData?.size ?? record.size ?? nestedFile?.size ?? 0
+  );
 
-  const rawUrl = result?.url ?? resultData?.url;
+  const rawUrl = resultData?.url ?? result?.url ?? record.url;
   const url =
     typeof rawUrl === "string" && rawUrl.length > 0 ? rawUrl : undefined;
 
@@ -149,7 +161,12 @@ function normalizeUploadedDocument(
     url,
   });
 
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) {
+    console.error("Document schema validation failed:", parsed.error.issues);
+    return null;
+  }
+
+  return parsed.data;
 }
 
 function hasAllRequiredDocuments(
@@ -306,7 +323,7 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
             });
             form.reset();
             form.setFieldValue("serviceId", serviceId);
-            router.push(`/orders/${order.order.orderNumber}`)
+            router.push(`/orders/${order.order.orderNumber}`);
           },
         });
         paymentObj.open();
@@ -876,7 +893,7 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
                   );
                   const isInvalid =
                     (field.state.meta.isTouched || field.state.meta.isDirty) &&
-                    (!field.state.meta.isValid || !allRequiredUploaded);
+                    !field.state.meta.isValid;
 
                   return (
                     <Field data-invalid={isInvalid} className="space-y-4">
@@ -978,11 +995,10 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
                                     accept={reqDoc.mimeType}
                                     multiple={false}
                                     autoUpload
-                                    onSuccess={(uploaded) =>{
-                                      console.log("data",uploaded)
-                                      handleDocumentUploaded(reqDoc, uploaded)
-                                    }
-                                    }
+                                    onSuccess={(uploaded) => {
+                                      console.log("data", uploaded);
+                                      handleDocumentUploaded(reqDoc, uploaded);
+                                    }}
                                   />
                                 )}
                               </div>
@@ -1085,8 +1101,9 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
             <form.Subscribe
               selector={(state) =>
                 [
-                  createOrderStepSchema.safeParse(state.values).success &&
-                  hasAllRequiredDocuments(state.values.documents, docList),
+                  !isLoadingDocs &&
+                    createOrderStepSchema.safeParse(state.values).success &&
+                    hasAllRequiredDocuments(state.values.documents, docList),
                   state.isSubmitting,
                 ] as const
               }
