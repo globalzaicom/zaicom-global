@@ -7,6 +7,13 @@ import { StatsStrip } from "@/components/landing/stats-strip";
 import { PartnerBanner } from "@/components/landing/partner-banner";
 import { FaqSection } from "@/components/landing/faq-section";
 import { Footer } from "@/components/landing/footer";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default function Page() {
   return (

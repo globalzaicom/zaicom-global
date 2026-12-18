@@ -5,6 +5,18 @@ import { ListService } from "@/components/service/list-service";
 import { auth } from "@/lib/auth";
 import { hasRole } from "@/lib/helpers/role";
 import { Spinner } from "@/components/ui/spinner"
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Business Registration and Tax Services",
+
+  description:
+    "Explore GST registration, company registration, ITR filing and compliance services across India.",
+
+  alternates: {
+    canonical: "/services",
+  },
+};
 
 async function ServicesContent() {
     const sessionData = await auth.api.getSession({

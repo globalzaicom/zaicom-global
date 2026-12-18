@@ -3,6 +3,18 @@ import { headers } from "next/headers";
 import { ListCategory } from "@/components/category/list-category";
 import { auth } from "@/lib/auth";
 import {Spinner} from "@/components/ui/spinner";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Business Service Categories",
+
+  description:
+    "Explore business registration, taxation, accounting and compliance service categories in India.",
+
+  alternates: {
+    canonical: "/categories",
+  },
+};
 
 async function CategoriesContent() {
   const sessionData = await auth.api.getSession({
