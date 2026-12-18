@@ -108,6 +108,16 @@ function computeFinalPrice(
     return Number((safeAmount + safeComm).toFixed(2));
 }
 
+function computeGstAmount(finalPrice: number, gstRate: number): number {
+    const safeFinal = Number.isFinite(finalPrice) ? Math.max(0, finalPrice) : 0;
+    const safeGst = Number.isFinite(gstRate) ? Math.max(0, gstRate) : 0;
+    return Number(((safeFinal * safeGst) / 100).toFixed(2));
+}
+
+function computePayableTotal(finalPrice: number, gstRate: number): number {
+    return Number((finalPrice + computeGstAmount(finalPrice, gstRate)).toFixed(2));
+}
+
 function getStepSchema(stepNumber: number) {
     switch (stepNumber) {
         case 1:
@@ -180,6 +190,7 @@ export function CreateServiceFormDialog({
             amount: 0,
             commType: "FIXED",
             commValue: 0,
+            gst: 18,
             finalPrice: 0,
             isActive: true,
         },
@@ -204,6 +215,7 @@ export function CreateServiceFormDialog({
 
             const normalizedPrice = {
                 ...value.price,
+                gst: Number.isFinite(value.price.gst) ? Math.max(0, value.price.gst) : 0,
                 finalPrice: computeFinalPrice(
                     value.price.amount,
                     value.price.commType,
@@ -230,9 +242,6 @@ export function CreateServiceFormDialog({
 
             setSubmitError(null);
 
-            console.log("data", parsed.data);
-            console.log("categoryId",targetCategoryId)
-
             const payload: CreateServiceStepSchema = {
                 ...parsed.data,
                 service: {
@@ -241,7 +250,6 @@ export function CreateServiceFormDialog({
                 },
                 price: createPriceSchema.parse(parsed.data.price),
             };
-            console.log("payload",payload)
 
             await toast.promise(createServiceMutation.mutateAsync(payload), {
                 loading: "Creating service...",
@@ -424,9 +432,9 @@ export function CreateServiceFormDialog({
                                                     {index + 1}
                                                 </StepperIndicator>
                                                 <span className="group-data-[state=inactive]/step:text-muted-foreground inline-flex items-center justify-center gap-1.5 text-center text-xs font-semibold sm:text-sm">
-                          {item.icon}
+                                                    {item.icon}
                                                     {item.title}
-                        </span>
+                                                </span>
                                             </StepperTrigger>
                                         </StepperItem>
                                     ))}
@@ -635,9 +643,9 @@ export function CreateServiceFormDialog({
                                                                     align="block-end"
                                                                     className="border-border/50 bg-muted/20 justify-between border-t px-3 py-1.5"
                                                                 >
-                                  <span className="text-muted-foreground text-xs">
-                                    Shown on service listings and detail pages
-                                  </span>
+                                                                    <span className="text-muted-foreground text-xs">
+                                                                        Shown on service listings and detail pages
+                                                                    </span>
                                                                     <InputGroupText
                                                                         className={`text-xs tabular-nums ${
                                                                             charCount >= maxChars
@@ -773,8 +781,8 @@ export function CreateServiceFormDialog({
                                                                 Added Documents ({docs.length})
                                                             </FieldLabel>
                                                             <span className="text-muted-foreground text-xs">
-                                Optional — leave empty if no uploads needed
-                              </span>
+                                                                Optional — leave empty if no uploads needed
+                                                            </span>
                                                         </div>
 
                                                         {docs.length === 0 ? (
@@ -790,12 +798,12 @@ export function CreateServiceFormDialog({
                                                                     >
                                                                         <div className="space-y-1">
                                                                             <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-foreground font-medium">
-                                          {doc.name}
-                                        </span>
+                                                                                <span className="text-foreground font-medium">
+                                                                                    {doc.name}
+                                                                                </span>
                                                                                 <span className="bg-muted text-muted-foreground rounded px-2 py-0.5 font-mono text-xs">
-                                          {doc.mimeType}
-                                        </span>
+                                                                                    {doc.mimeType}
+                                                                                </span>
                                                                                 <span
                                                                                     className={`rounded px-2 py-0.5 text-xs font-medium ${
                                                                                         doc.required
@@ -803,8 +811,8 @@ export function CreateServiceFormDialog({
                                                                                             : "bg-muted text-muted-foreground"
                                                                                     }`}
                                                                                 >
-                                          {doc.required ? "Required" : "Optional"}
-                                        </span>
+                                                                                    {doc.required ? "Required" : "Optional"}
+                                                                                </span>
                                                                             </div>
                                                                             {doc.description && (
                                                                                 <p className="text-muted-foreground text-xs">
@@ -991,24 +999,72 @@ export function CreateServiceFormDialog({
                                                     }}
                                                 />
 
-                                                <form.Subscribe
-                                                    selector={(state) =>
-                                                        [
-                                                            state.values.price.amount,
-                                                            state.values.price.commType,
-                                                            state.values.price.commValue,
-                                                        ] as const
-                                                    }
-                                                    children={([amount, commType, commValue]) => {
-                                                        const computed = computeFinalPrice(
-                                                            amount,
-                                                            commType,
-                                                            commValue
-                                                        );
+                                                <form.Field
+                                                    name="price.gst"
+                                                    children={(field) => {
+                                                        const isInvalid =
+                                                            (field.state.meta.isTouched ||
+                                                                field.state.meta.isDirty) &&
+                                                            !field.state.meta.isValid;
                                                         return (
+                                                            <Field data-invalid={isInvalid}>
+                                                                <FieldLabel htmlFor={field.name}>
+                                                                    GST (%)
+                                                                </FieldLabel>
+                                                                <Input
+                                                                    id={field.name}
+                                                                    name={field.name}
+                                                                    type="number"
+                                                                    min={0}
+                                                                    max={100}
+                                                                    step="0.01"
+                                                                    value={field.state.value}
+                                                                    onBlur={field.handleBlur}
+                                                                    onChange={(e) =>
+                                                                        field.handleChange(Number(e.target.value) || 0)
+                                                                    }
+                                                                    aria-invalid={isInvalid}
+                                                                    className="h-10 tabular-nums"
+                                                                />
+                                                                <FieldDescription>
+                                                                    Applied on top of final price for customer
+                                                                    billing.
+                                                                </FieldDescription>
+                                                                {isInvalid && (
+                                                                    <FieldError errors={field.state.meta.errors} />
+                                                                )}
+                                                            </Field>
+                                                        );
+                                                    }}
+                                                />
+                                            </div>
+
+                                            <form.Subscribe
+                                                selector={(state) =>
+                                                    [
+                                                        state.values.price.amount,
+                                                        state.values.price.commType,
+                                                        state.values.price.commValue,
+                                                        state.values.price.gst,
+                                                    ] as const
+                                                }
+                                                children={([amount, commType, commValue, gst]) => {
+                                                    const finalPrice = computeFinalPrice(
+                                                        amount,
+                                                        commType,
+                                                        commValue
+                                                    );
+                                                    const gstAmount = computeGstAmount(finalPrice, gst);
+                                                    const totalPayable = computePayableTotal(
+                                                        finalPrice,
+                                                        gst
+                                                    );
+
+                                                    return (
+                                                        <div className="space-y-4">
                                                             <Field>
                                                                 <FieldLabel htmlFor="price-final">
-                                                                    Final Price
+                                                                    Final Price (Before GST)
                                                                 </FieldLabel>
                                                                 <InputGroup className="bg-muted/30 h-10">
                                                                     <InputGroupAddon align="inline-start">
@@ -1020,19 +1076,45 @@ export function CreateServiceFormDialog({
                                                                         id="price-final"
                                                                         type="number"
                                                                         readOnly
-                                                                        value={computed}
+                                                                        value={finalPrice}
                                                                         className="border-0 bg-transparent font-semibold tabular-nums shadow-none focus-visible:ring-0"
                                                                     />
                                                                 </InputGroup>
                                                                 <FieldDescription>
-                                                                    Automatically calculated from amount and
+                                                                    Automatically calculated from base amount and
                                                                     commission.
                                                                 </FieldDescription>
                                                             </Field>
-                                                        );
-                                                    }}
-                                                />
-                                            </div>
+
+                                                            <div className="border-border/60 bg-muted/20 space-y-1.5 rounded-lg border p-3 text-xs">
+                                                                <div className="flex items-center justify-between">
+                                                                    <span className="text-muted-foreground">
+                                                                        Final Price
+                                                                    </span>
+                                                                    <span className="font-medium tabular-nums">
+                                                                        ₹{finalPrice.toFixed(2)}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="flex items-center justify-between">
+                                                                    <span className="text-muted-foreground">
+                                                                        GST ({gst}%)
+                                                                    </span>
+                                                                    <span className="font-medium tabular-nums">
+                                                                        ₹{gstAmount.toFixed(2)}
+                                                                    </span>
+                                                                </div>
+                                                                <Separator className="my-1.5" />
+                                                                <div className="flex items-center justify-between text-sm font-semibold">
+                                                                    <span>Customer Payable</span>
+                                                                    <span className="tabular-nums">
+                                                                        ₹{totalPayable.toFixed(2)}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                }}
+                                            />
 
                                             {submitError && (
                                                 <p className="text-destructive text-xs font-medium">

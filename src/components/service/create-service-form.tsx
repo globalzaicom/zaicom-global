@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
-import {  useMutation } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import slugify from "slugify";
 import {
   CheckIcon,
@@ -104,6 +104,16 @@ function computeFinalPrice(
   return Number((safeAmount + safeComm).toFixed(2));
 }
 
+function computeGstAmount(finalPrice: number, gstRate: number): number {
+  const safeFinal = Number.isFinite(finalPrice) ? Math.max(0, finalPrice) : 0;
+  const safeGst = Number.isFinite(gstRate) ? Math.max(0, gstRate) : 0;
+  return Number(((safeFinal * safeGst) / 100).toFixed(2));
+}
+
+function computePayableTotal(finalPrice: number, gstRate: number): number {
+  return Number((finalPrice + computeGstAmount(finalPrice, gstRate)).toFixed(2));
+}
+
 function getStepSchema(stepNumber: number) {
   switch (stepNumber) {
     case 1:
@@ -131,21 +141,21 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
   const [docRequired, setDocRequired] = useState(true);
   const [docError, setDocError] = useState<string | null>(null);
 
-
   const defaultValues: CreateServiceStepSchema = {
     service: {
       name: "",
       slug: "",
       description: "",
-      categoryId
+      categoryId,
     },
     documents: [],
     price: {
       amount: 0,
       commType: "FIXED",
       commValue: 0,
+      gst: 18,
       finalPrice: 0,
-      isActive:true
+      isActive: true,
     },
   };
 
@@ -173,6 +183,7 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
 
       const normalizedPrice = {
         ...value.price,
+        gst: Number.isFinite(value.price.gst) ? Math.max(0, value.price.gst) : 0,
         finalPrice: computeFinalPrice(
           value.price.amount,
           value.price.commType,
@@ -218,7 +229,9 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
     });
 
     if (!parsed.success) {
-      setDocError(parsed.error.issues[0]?.message ?? "Invalid document requirement");
+      setDocError(
+        parsed.error.issues[0]?.message ?? "Invalid document requirement"
+      );
       return;
     }
 
@@ -285,7 +298,8 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
               Create Service
             </CardTitle>
             <CardDescription className="text-sm">
-              Configure service details, required documents, and pricing in three steps.
+              Configure service details, required documents, and pricing in three
+              steps.
             </CardDescription>
           </div>
         </div>
@@ -312,7 +326,9 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                 className="relative flex flex-1 flex-col items-center justify-center"
               >
                 <StepperTrigger className="flex w-full flex-col items-center justify-center gap-2 text-center">
-                  <StepperIndicator className="mx-auto">{index + 1}</StepperIndicator>
+                  <StepperIndicator className="mx-auto">
+                    {index + 1}
+                  </StepperIndicator>
                   <span className="inline-flex items-center justify-center gap-1.5 text-center text-xs font-semibold group-data-[state=inactive]/step:text-muted-foreground sm:text-sm">
                     {item.icon}
                     {item.title}
@@ -352,7 +368,9 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                       !field.state.meta.isValid;
                     return (
                       <Field data-invalid={isInvalid}>
-                        <FieldLabel htmlFor={field.name}>Service Name</FieldLabel>
+                        <FieldLabel htmlFor={field.name}>
+                          Service Name
+                        </FieldLabel>
                         <Input
                           id={field.name}
                           name={field.name}
@@ -439,7 +457,8 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                           />
                         </InputGroup>
                         <FieldDescription>
-                          Unique URL-friendly identifier used in public service routes.
+                          Unique URL-friendly identifier used in public service
+                          routes.
                         </FieldDescription>
                         {isInvalid && (
                           <FieldError errors={field.state.meta.errors} />
@@ -482,10 +501,11 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                               Shown on service listings and detail pages
                             </span>
                             <InputGroupText
-                              className={`tabular-nums text-xs ${charCount >= maxChars
-                                ? "font-medium text-destructive"
-                                : "text-muted-foreground"
-                                }`}
+                              className={`text-xs tabular-nums ${
+                                charCount >= maxChars
+                                  ? "font-medium text-destructive"
+                                  : "text-muted-foreground"
+                              }`}
                             >
                               {charCount}/{maxChars}
                             </InputGroupText>
@@ -523,14 +543,19 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                     </Field>
 
                     <Field>
-                      <FieldLabel htmlFor="doc-mime-type">Allowed File Type</FieldLabel>
+                      <FieldLabel htmlFor="doc-mime-type">
+                        Allowed File Type
+                      </FieldLabel>
                       <Select
                         value={docMimeType}
                         onValueChange={(val) =>
                           setDocMimeType(allowedMimeTypeSchema.parse(val))
                         }
                       >
-                        <SelectTrigger id="doc-mime-type" className="h-10 bg-background">
+                        <SelectTrigger
+                          id="doc-mime-type"
+                          className="h-10 bg-background"
+                        >
                           <SelectValue placeholder="Select file format" />
                         </SelectTrigger>
                         <SelectContent>
@@ -627,10 +652,11 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                                     {doc.mimeType}
                                   </span>
                                   <span
-                                    className={`rounded px-2 py-0.5 text-xs font-medium ${doc.required
-                                      ? "bg-primary/10 text-primary"
-                                      : "bg-muted text-muted-foreground"
-                                      }`}
+                                    className={`rounded px-2 py-0.5 text-xs font-medium ${
+                                      doc.required
+                                        ? "bg-primary/10 text-primary"
+                                        : "bg-muted text-muted-foreground"
+                                    }`}
                                   >
                                     {doc.required ? "Required" : "Optional"}
                                   </span>
@@ -680,7 +706,9 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                         !field.state.meta.isValid;
                       return (
                         <Field data-invalid={isInvalid}>
-                          <FieldLabel htmlFor={field.name}>Base Amount</FieldLabel>
+                          <FieldLabel htmlFor={field.name}>
+                            Base Amount
+                          </FieldLabel>
                           <InputGroup className="h-10">
                             <InputGroupAddon align="inline-start">
                               <InputGroupText>
@@ -698,7 +726,11 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                               onChange={(e) => {
                                 const nextAmount = Number(e.target.value) || 0;
                                 field.handleChange(nextAmount);
-                                syncComputedFinalPrice(nextAmount, undefined, undefined);
+                                syncComputedFinalPrice(
+                                  nextAmount,
+                                  undefined,
+                                  undefined
+                                );
                               }}
                               aria-invalid={isInvalid}
                               className="border-0 bg-transparent tabular-nums shadow-none focus-visible:ring-0"
@@ -796,22 +828,65 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                     }}
                   />
 
-                  <form.Subscribe
-                    selector={(state) => [
+                  <form.Field
+                    name="price.gst"
+                    children={(field) => {
+                      const isInvalid =
+                        (field.state.meta.isTouched || field.state.meta.isDirty) &&
+                        !field.state.meta.isValid;
+                      return (
+                        <Field data-invalid={isInvalid}>
+                          <FieldLabel htmlFor={field.name}>GST (%)</FieldLabel>
+                          <Input
+                            id={field.name}
+                            name={field.name}
+                            type="number"
+                            min={0}
+                            max={100}
+                            step="0.01"
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            onChange={(e) =>
+                              field.handleChange(Number(e.target.value) || 0)
+                            }
+                            aria-invalid={isInvalid}
+                            className="h-10 tabular-nums"
+                          />
+                          <FieldDescription>
+                            Applied on top of final price for customer billing.
+                          </FieldDescription>
+                          {isInvalid && (
+                            <FieldError errors={field.state.meta.errors} />
+                          )}
+                        </Field>
+                      );
+                    }}
+                  />
+                </div>
+
+                <form.Subscribe
+                  selector={(state) =>
+                    [
                       state.values.price.amount,
                       state.values.price.commType,
                       state.values.price.commValue,
-                    ] as const}
-                    children={([amount, commType, commValue]) => {
-                      const computed = computeFinalPrice(
-                        amount,
-                        commType,
-                        commValue
-                      );
-                      return (
+                      state.values.price.gst,
+                    ] as const
+                  }
+                  children={([amount, commType, commValue, gst]) => {
+                    const finalPrice = computeFinalPrice(
+                      amount,
+                      commType,
+                      commValue
+                    );
+                    const gstAmount = computeGstAmount(finalPrice, gst);
+                    const totalPayable = computePayableTotal(finalPrice, gst);
+
+                    return (
+                      <div className="space-y-4">
                         <Field>
                           <FieldLabel htmlFor="price-final">
-                            Final Price
+                            Final Price (Before GST)
                           </FieldLabel>
                           <InputGroup className="h-10 bg-muted/30">
                             <InputGroupAddon align="inline-start">
@@ -823,18 +898,45 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                               id="price-final"
                               type="number"
                               readOnly
-                              value={computed}
+                              value={finalPrice}
                               className="border-0 bg-transparent font-semibold tabular-nums shadow-none focus-visible:ring-0"
                             />
                           </InputGroup>
                           <FieldDescription>
-                            Automatically calculated from amount and commission.
+                            Automatically calculated from base amount and
+                            commission.
                           </FieldDescription>
                         </Field>
-                      );
-                    }}
-                  />
-                </div>
+
+                        <div className="space-y-1.5 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">
+                              Final Price
+                            </span>
+                            <span className="font-medium tabular-nums">
+                              ₹{finalPrice.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">
+                              GST ({gst}%)
+                            </span>
+                            <span className="font-medium tabular-nums">
+                              ₹{gstAmount.toFixed(2)}
+                            </span>
+                          </div>
+                          <Separator className="my-1.5" />
+                          <div className="flex items-center justify-between text-sm font-semibold">
+                            <span>Customer Payable</span>
+                            <span className="tabular-nums">
+                              ₹{totalPayable.toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
               </FieldGroup>
             </div>
           )}
