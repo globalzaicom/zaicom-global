@@ -6,7 +6,10 @@ import type { Data } from "@puckeditor/core";
 import { Client } from "@/app/(puck)/[...puckPath]/client";
 import { getPage } from "@/lib/puck/get-page";
 import { Spinner } from "@/components/ui/spinner";
-import { SITE_NAME } from "@/lib/site";
+import { JsonLd } from "@/components/json-ld";
+import { getQueryClient, HydrateClient, trpc } from "@/trpc/server";
+import { pageMetadata, readPageSeo } from "@/lib/seo";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 type PageProps = {
   params: Promise<{
@@ -14,125 +17,61 @@ type PageProps = {
   }>;
 };
 
-type PuckSEOProps = {
-  title?: string;
-  description?: string;
-  ogImage?: string;
-  noIndex?: boolean;
-};
+const getLanding = cache(async (path: string) => {
+  const slug = /^\/services\/([^/]+)$/.exec(path)?.[1];
+  const [page, service] = await Promise.all([
+    getPage(path),
+    slug ? getQueryClient().query(
+      trpc.public.service.getServiceBySlug.queryOptions(slug),
+    ) : null,
+  ]);
+  if (!page?.document || (slug && !service?.isActive)) notFound();
 
-// Prevent duplicate database queries within the same request
-const getCachedPage = cache(async (path: string) => {
-  const page = await getPage(path);
-
-  const document = page?.document as Data | undefined;
-
-  if (!page || !document) {
-    notFound();
-  }
-
-  return document;
+  const document = page.document as Data;
+  const seo = readPageSeo(document);
+  const fallback = path.split("/").at(-1)!.replace(/-/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+  const title = seo.title || service?.name || fallback;
+  const description = seo.description || service?.description?.trim() ||
+    (service
+      ? `Explore ${service.name} in India and request assistance from ${SITE_NAME}.`
+      : `Learn more about ${title} at ${SITE_NAME}.`);
+  return { document, service, seo, title, description };
 });
 
-// Dynamic SEO metadata
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { puckPath } = await params;
-
-  const path = `/${puckPath.join("/")}`;
-
-  const canonicalPath = `/${puckPath
-    .map(encodeURIComponent)
-    .join("/")}`;
-
-  const document = await getCachedPage(path);
-
-  const seo = document.root?.props as
-    | PuckSEOProps
-    | undefined;
-
-  const fallbackTitle = puckPath[puckPath.length - 1]
-    .replace(/-/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-
-  const title = seo?.title?.trim() || fallbackTitle;
-
-  const description =
-    seo?.description?.trim() ||
-    `Learn more about ${title} in India, including requirements, documents, fees and the application process with ${SITE_NAME}.`;
-
-  const ogImage =
-    seo?.ogImage?.trim() || "/images/og-default.png";
-
-  const fullTitle = `${title} | ${SITE_NAME}`;
-
+  const { seo, title, description } = await getLanding(`/${puckPath.join("/")}`);
+  const canonical = `/${puckPath.map(encodeURIComponent).join("/")}`;
   return {
-    title,
-
-    description,
-
-    // Canonical URL
-    alternates: {
-      canonical: canonicalPath,
-    },
-
-    // Search engine indexing
-    robots: {
-      index: !seo?.noIndex,
-      follow: true,
-
-      googleBot: {
-        index: !seo?.noIndex,
-        follow: true,
-        "max-video-preview": -1,
-        "max-image-preview": "large",
-        "max-snippet": -1,
-      },
-    },
-
-    // Facebook, WhatsApp and LinkedIn
-    openGraph: {
-      type: "website",
-      locale: "en_IN",
-      siteName: SITE_NAME,
-      title: fullTitle,
-      description,
-      url: canonicalPath,
-
-      images: [
-        {
-          url: ogImage,
-          alt: fullTitle,
-        },
-      ],
-    },
-
-    // X (Twitter)
-    twitter: {
-      card: "summary_large_image",
-      title: fullTitle,
-      description,
-
-      images: [
-        {
-          url: ogImage,
-          alt: fullTitle,
-        },
-      ],
-    },
+    ...pageMetadata(title, description, canonical, seo.ogImage || undefined),
+    ...(seo.noIndex && { robots: { index: false, follow: true } }),
   };
 }
 
-// Page content
 async function PuckPageContent({ params }: PageProps) {
   const { puckPath } = await params;
+  const { document, service, description } = await getLanding(`/${puckPath.join("/")}`);
+  if (!service) return <Client data={document} />;
 
-  const path = `/${puckPath.join("/")}`;
-
-  const document = await getCachedPage(path);
-
-  return <Client data={document} />;
+  return (
+    <HydrateClient>
+      <JsonLd data={{
+        "@context": "https://schema.org",
+        "@type": "Service",
+        name: service.name,
+        description,
+        url: `${SITE_URL}/services/${encodeURIComponent(service.slug)}`,
+        provider: {
+          "@type": "Organization",
+          "@id": `${SITE_URL}/#organization`,
+          name: SITE_NAME,
+          url: `${SITE_URL}/`,
+        },
+      }} />
+      <Client data={document} />
+    </HydrateClient>
+  );
 }
 
 // Loading state

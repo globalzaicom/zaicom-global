@@ -93,6 +93,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     siteName,
+    url: "/",
     title: siteTitle,
     description: siteDescription,
 
@@ -100,8 +101,8 @@ export const metadata: Metadata = {
       {
         url: ogImage,
         type: "image/png",
-        width: 1200,
-        height: 630,
+        width: 1734,
+        height: 907,
         alt: ogImageAlt,
       },
     ],

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Phone, ArrowUpRight, Globe, HelpCircle } from "lucide-react";
 
@@ -10,27 +9,17 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
 const SERVICE_LINKS = [
-  { label: "GST & TDS", href: "#services" },
-  { label: "Income Tax", href: "#services" },
-  { label: "Accounting", href: "#services" },
-  { label: "Registrations & Licences", href: "#services" },
+  { label: "Browse all services", href: "/services" },
+  { label: "Explore service categories", href: "/categories" },
 ];
 
 const PLATFORM_LINKS = [
   { label: "Franchise", href: "#franchise" },
-  { label: "Customer / Partner", href: "/login" },
-  { label: "Login", href: "/login" },
-  { label: "Pricing", href: "#packages" },
+  { label: "Login", href: "/auth/sign-in" },
   { label: "How it works", href: "#faq" },
 ];
 
 export function Footer() {
-  const [year, setYear] = useState<number | null>(null);
-
-  useEffect(() => {
-    setYear(new Date().getFullYear());
-  }, []);
-
   return (
     <footer className="w-full border-t bg-background text-foreground">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
@@ -104,7 +93,7 @@ export function Footer() {
           </div>
 
           {/* Contact Column */}
-          <div className="space-y-4 lg:col-span-3">
+          <div id="contact" className="space-y-4 lg:col-span-3">
             <h4 className="text-sm font-semibold tracking-tight text-foreground">
               Contact & Support
             </h4>
@@ -152,7 +141,7 @@ export function Footer() {
 
         {/* Bottom Legal Bar */}
         <div className="flex flex-col items-center justify-between gap-4 text-xs text-muted-foreground sm:flex-row">
-          <p>© {year ?? ""} Zaicom Global. All rights reserved.</p>
+          <p>© Zaicom Global. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <Link href="#faq" className="hover:text-foreground transition-colors">
               Terms of Service

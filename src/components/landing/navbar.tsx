@@ -141,7 +141,7 @@ export function Navbar() {
                         <ListItem
                           key={category.id}
                           title={category.name}
-                          href={`/services/${category.slug}`}
+                          href={`/categories/${category.slug}/services`}
                           icon={<FolderOpen className="h-4 w-4" />}
                         >
                           {category.description ?? DEFAULT_DESCRIPTION}
@@ -250,7 +250,7 @@ export function Navbar() {
               {categories.map((category) => (
                 <Link
                   key={category.id}
-                  href={`/services/${category.slug}`}
+                  href={`/categories/${category.slug}/services`}
                   onClick={() => setMobileOpen(false)}
                   className="flex items-start gap-2.5 rounded-lg px-3 py-2 hover:bg-muted transition-colors"
                 >

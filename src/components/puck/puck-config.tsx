@@ -43,7 +43,29 @@ type Props = {
 
 type CategoryGroup = "directories" | "compliance";
 
-export const config: Config<Props, object, CategoryGroup> = {
+type SeoFields = {
+  title?: string;
+  description?: string;
+  ogImage?: string;
+  noIndex?: boolean;
+};
+
+export const config: Config<Props, SeoFields, CategoryGroup> = {
+  root: {
+    fields: {
+      title: { type: "text", label: "Search title (without brand)" },
+      description: { type: "textarea", label: "Search description" },
+      ogImage: { type: "text", label: "Social preview image URL" },
+      noIndex: {
+        type: "radio",
+        label: "Search visibility",
+        options: [
+          { label: "Allow indexing", value: false },
+          { label: "Hide from search", value: true },
+        ],
+      },
+    },
+  },
   categories: {
     directories: {
       title: "Directories & Listings",

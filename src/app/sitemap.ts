@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
+import { readPageSeo } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
@@ -89,6 +90,7 @@ async function getSitemap(): Promise<MetadataRoute.Sitemap> {
     prisma.page.findMany({
       select: {
         path: true,
+        document: true,
         updatedAt: true,
       },
       orderBy: {
@@ -155,7 +157,7 @@ async function getSitemap(): Promise<MetadataRoute.Sitemap> {
   for (const page of pages) {
     const path = normalizePath(page.path);
 
-    if (!isPublicPath(path)) {
+    if (!isPublicPath(path) || readPageSeo(page.document).noIndex) {
       continue;
     }
 

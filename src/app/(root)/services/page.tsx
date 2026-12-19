@@ -5,18 +5,14 @@ import { ListService } from "@/components/service/list-service";
 import { auth } from "@/lib/auth";
 import { hasRole } from "@/lib/helpers/role";
 import { Spinner } from "@/components/ui/spinner"
-import type { Metadata } from "next";
+import { PublicCatalog } from "@/components/public-catalog";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Business Registration and Tax Services",
-
-  description:
-    "Explore GST registration, company registration, ITR filing and compliance services across India.",
-
-  alternates: {
-    canonical: "/services",
-  },
-};
+export const metadata = pageMetadata(
+  "Business Registration and Tax Services",
+  "Explore GST registration, company registration, ITR filing and compliance services across India.",
+  "/services",
+);
 
 async function ServicesContent() {
     const sessionData = await auth.api.getSession({
@@ -26,11 +22,9 @@ async function ServicesContent() {
 
     if (!sessionData) {
         return (
-            <ListService
-                isActive={true}
-                canCreate={false}
-                canUpdate={false}
-            />
+            <PublicCatalog>
+                <ListService title="Business Registration and Tax Services" isActive />
+            </PublicCatalog>
         );
     }
 

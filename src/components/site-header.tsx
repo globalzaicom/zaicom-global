@@ -22,7 +22,7 @@ function HeaderTitle() {
     const pathname = usePathname()
     const fullPath = formatFullPath(pathname)
 
-    return <h1 className="truncate text-base font-medium">{fullPath}</h1>
+    return <p className="truncate text-base font-medium">{fullPath}</p>
 }
 
 export function SiteHeader() {

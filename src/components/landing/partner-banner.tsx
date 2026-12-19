@@ -38,7 +38,7 @@ export function PartnerBanner() {
                 </Button>
                 <Button
                   nativeButton={false}
-                  render={<Link href="/login" />}
+                  render={<Link href="/auth/sign-in" />}
                   variant="outline"
                   className="rounded-full px-6 h-10 border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground font-semibold text-xs sm:text-sm"
                 >

@@ -24,8 +24,8 @@ export function HeroSection() {
           </Badge>
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-foreground leading-[1.15]">
-            Complete Business Care,{" "}
-            <span className="block text-primary">All Under One Roof.</span>
+            GST, Income Tax and{" "}
+            <span className="block text-primary">Company Registration in India</span>
           </h1>
 
           <p className="text-muted-foreground text-sm sm:text-base max-w-lg leading-relaxed">

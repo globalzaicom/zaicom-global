@@ -1,10 +1,35 @@
 
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { headers } from "next/headers";
 import { ListService } from "@/components/service/list-service";
 import { auth } from "@/lib/auth";
 import { hasRole } from "@/lib/helpers/role";
 import {Spinner} from "@/components/ui/spinner";
+
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { pageMetadata } from "@/lib/seo";
+import { PublicCatalog } from "@/components/public-catalog";
+
+const getCategory = cache(async (slug: string) => {
+  const category = await prisma.category.findUnique({
+    where: { slug },
+    select: { name: true, description: true },
+  });
+  if (!category) notFound();
+  return {
+    title: category.name,
+    description: category.description?.trim() ||
+      `Explore ${category.name} services in India. Select a service to see how Zaicom Global can help your business.`,
+  };
+});
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const category = await getCategory(slug);
+  return pageMetadata(category.title, category.description,
+    `/categories/${encodeURIComponent(slug)}/services`);
+}
 
 async function ServicesContent({
                                  params,
@@ -18,14 +43,12 @@ async function ServicesContent({
     }),
   ]);
 
+  const category = await getCategory(slug);
   if (!sessionData) {
     return (
-        <ListService
-            slug={slug}
-            isActive={true}
-            canCreate={false}
-            canUpdate={false}
-        />
+      <PublicCatalog slug={slug}>
+        <ListService {...category} slug={slug} isActive />
+      </PublicCatalog>
     );
   }
 
@@ -48,6 +71,7 @@ async function ServicesContent({
 
   return (
       <ListService
+          {...category}
           slug={slug}
           isActive={hasRole(sessionData.user.role,"admin")?true:undefined}
           canCreate={canCreatePermission.success}

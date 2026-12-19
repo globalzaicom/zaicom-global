@@ -3,18 +3,14 @@ import { headers } from "next/headers";
 import { ListCategory } from "@/components/category/list-category";
 import { auth } from "@/lib/auth";
 import {Spinner} from "@/components/ui/spinner";
-import type { Metadata } from "next";
+import { PublicCatalog } from "@/components/public-catalog";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Business Service Categories",
-
-  description:
-    "Explore business registration, taxation, accounting and compliance service categories in India.",
-
-  alternates: {
-    canonical: "/categories",
-  },
-};
+export const metadata = pageMetadata(
+  "Business Service Categories",
+  "Explore business registration, taxation, accounting and compliance service categories in India.",
+  "/categories",
+);
 
 async function CategoriesContent() {
   const sessionData = await auth.api.getSession({
@@ -22,7 +18,11 @@ async function CategoriesContent() {
   });
 
   if (!sessionData) {
-    return <ListCategory canCreate={false} canUpdate={false} canDelete={false} />;
+    return (
+      <PublicCatalog categories>
+        <ListCategory title="Business Service Categories" />
+      </PublicCatalog>
+    );
   }
 
   const userId = sessionData.user.id;

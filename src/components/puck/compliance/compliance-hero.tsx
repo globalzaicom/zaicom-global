@@ -77,7 +77,7 @@ export function ComplianceHero({
 
   const resolvedPrimaryHref =
     primaryCtaHref?.trim() ||
-    (service?.slug ? `/services/${service.slug}/checkout` : "/services");
+    (service?.slug ? `/services/${service.slug}/order` : "/services");
 
   const resolvedSecondaryHref = secondaryCtaHref?.trim() || "/contact";
 
