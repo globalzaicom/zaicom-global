@@ -3,27 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useInView } from "react-intersection-observer";
-import Link from "next/link";
-import {
-  AlertCircle,
-  ArrowUpRight,
-  Briefcase,
-  Loader2,
-  Search,
-  SearchX,
-} from "lucide-react";
+import { AlertCircle, Briefcase, Loader2, Search, SearchX } from "lucide-react";
 import { useTRPC } from "@/trpc/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { DirectoryCard } from "@/components/directory-card";
 
 export interface ServicesSectionProps {
   slug?: string;
@@ -39,8 +23,8 @@ export function ServicesSection({
   slug,
   isActive = true,
   limit = 9,
-  title = "Our Services",
-  searchPlaceholder = "Search GST, ITR, Company Registration...",
+  title = "Explore our services",
+  searchPlaceholder = "Search GST, ITR, registration…",
   defaultDescription = "Explore details, offerings, and compliance support for this service.",
   cardActionText = "View service details",
 }: ServicesSectionProps) {
@@ -71,7 +55,7 @@ export function ServicesSection({
     {
       getNextPageParam: (lastPage) => lastPage.nextCursor,
       initialCursor: undefined,
-    }
+    },
   );
 
   const {
@@ -92,7 +76,7 @@ export function ServicesSection({
 
   const services = useMemo(
     () => data?.pages.flatMap((page) => page.services) ?? [],
-    [data]
+    [data],
   );
 
   const handleClearSearch = () => {
@@ -101,20 +85,11 @@ export function ServicesSection({
   };
 
   return (
-    <section
-      id="services"
-      className="relative w-full overflow-hidden bg-background py-10 sm:py-12 lg:py-16"
-    >
-      {/* Right Ambient Primary Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-24 right-0 h-72 w-72 sm:h-96 sm:w-96 rounded-full bg-primary/15 blur-3xl"
-      />
-
+    <section id="services" className="scroll-mt-20 bg-muted/40 py-14 lg:py-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Heading + Search Bar */}
-        <div className="max-w-md space-y-4 mb-8 sm:mb-10">
-          <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+        <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-center">
+          <h2 className="text-3xl sm:text-4xl font-semibold text-foreground tracking-tight">
             {title}
           </h2>
 
@@ -123,11 +98,12 @@ export function ServicesSection({
               e.preventDefault();
               setDebouncedQuery(query);
             }}
-            className="flex items-center rounded-xl border border-input bg-card p-1.5 shadow-xs focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 transition-all"
+            className="flex w-full md:max-w-md items-center rounded-xl border border-input bg-card p-1.5 shadow-xs focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 transition-all"
           >
             <Search className="h-4 w-4 text-muted-foreground ml-2.5 shrink-0" />
             <Input
-              type="text"
+              type="search"
+              aria-label="Search services"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={searchPlaceholder}
@@ -215,48 +191,19 @@ export function ServicesSection({
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
               {services.map((service) => (
-                <Card
+                <DirectoryCard
                   key={service.id}
-                  className="group rounded-2xl border-border/60 bg-card text-card-foreground relative flex flex-col justify-between overflow-hidden shadow-2xs hover:shadow-md hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200"
+                  name={service.name}
+                  description={service.description ?? defaultDescription}
+                  action={cardActionText}
+                  href={`/services/${service.slug}`}
                 >
-                  <CardHeader className="space-y-3 pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                        <Briefcase className="h-5 w-5" />
-                      </div>
-                      {typeof service.isActive === "boolean" && (
-                        <Badge
-                          variant={service.isActive ? "secondary" : "outline"}
-                          className="text-[11px]"
-                        >
-                          {service.isActive ? "Active" : "Inactive"}
-                        </Badge>
-                      )}
-                    </div>
-
-                    <CardTitle className="font-bold text-sm sm:text-base text-foreground tracking-tight group-hover:text-primary transition-colors">
-                      <Link
-                        href={`/services/${service.slug}`}
-                        className="after:absolute after:inset-0 focus:outline-none"
-                      >
-                        {service.name}
-                      </Link>
-                    </CardTitle>
-                  </CardHeader>
-
-                  <CardContent className="pb-4">
-                    <CardDescription className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed line-clamp-2">
-                      {service.description ?? defaultDescription}
-                    </CardDescription>
-                  </CardContent>
-
-                  <CardFooter className="border-border/50 text-muted-foreground flex items-center justify-between border-t pt-3.5 text-xs font-medium">
-                    <span className="group-hover:text-primary transition-colors">
-                      {cardActionText}
+                  {service.isActive === false && (
+                    <span className="text-sm text-muted-foreground">
+                      Inactive
                     </span>
-                    <ArrowUpRight className="group-hover:text-primary h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </CardFooter>
-                </Card>
+                  )}
+                </DirectoryCard>
               ))}
             </div>
 

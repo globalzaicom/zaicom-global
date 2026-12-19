@@ -1,26 +1,21 @@
+import { Phone, MapPin } from "lucide-react";
+import { phone } from "./brand";
+
 export function TopBar() {
   return (
-    <div className="w-full bg-primary text-primary-foreground text-[11px] sm:text-xs py-2">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left">
-        <p className="font-medium tracking-wide text-primary-foreground/95 leading-snug">
-          India-wide professional services • Transparent process • Dedicated support
-        </p>
-
-        <div className="flex items-center justify-center sm:justify-end gap-2 text-primary-foreground/95 shrink-0">
-          <span>
-            Call us:{" "}
-            <a
-              href="tel:9903584253"
-              className="underline underline-offset-2 font-semibold hover:text-primary-foreground transition-colors"
-            >
-              9903584253
-            </a>
-          </span>
-          <span aria-hidden="true" className="opacity-50">
-            |
-          </span>
-          <span>24/7</span>
-        </div>
+    <div className="bg-[#093b32] text-emerald-50">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2 text-xs sm:px-6 lg:px-8">
+        <span className="flex items-center gap-2">
+          <MapPin size={14} aria-hidden />
+          Serving all of India
+        </span>
+        <a
+          href={phone.href}
+          className="flex items-center gap-2 font-medium hover:underline"
+        >
+          <Phone size={13} aria-hidden />
+          {phone.label}
+        </a>
       </div>
     </div>
   );

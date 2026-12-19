@@ -1,157 +1,54 @@
-"use client";
-
 import Link from "next/link";
-import { Phone, ArrowUpRight, Globe, HelpCircle } from "lucide-react";
-
-import { buttonVariants } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
-
-const SERVICE_LINKS = [
-  { label: "Browse all services", href: "/services" },
-  { label: "Explore service categories", href: "/categories" },
-];
-
-const PLATFORM_LINKS = [
-  { label: "Franchise", href: "#franchise" },
-  { label: "Login", href: "/auth/sign-in" },
-  { label: "How it works", href: "#faq" },
-];
+import { Brand, phone } from "./brand";
 
 export function Footer() {
   return (
-    <footer className="w-full border-t bg-background text-foreground">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
-          {/* Brand Column */}
-          <div className="space-y-4 sm:col-span-2 lg:col-span-5">
-            <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-sm transition-transform group-hover:scale-105">
-                ZG
-              </div>
-              <span className="text-lg font-extrabold tracking-tight text-foreground">
-                ZAICOM GLOBAL
-              </span>
-            </Link>
-
-            <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-              A guided online desk for tax, legal coordination, registrations,
-              funding readiness, and business operations.
-            </p>
-
-            <div className="pt-2">
-              <Badge variant="secondary" className="gap-1.5 font-normal text-muted-foreground">
-                <Globe className="h-3.5 w-3.5 text-primary" />
-                India-wide digital service availability
-              </Badge>
-            </div>
-          </div>
-
-          {/* Services Links */}
-          <div className="space-y-3 lg:col-span-2">
-            <h4 className="text-sm font-semibold tracking-tight text-foreground">
-              Services
-            </h4>
-            <ul className="flex flex-col space-y-1">
-              {SERVICE_LINKS.map((item) => (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    className={cn(
-                      buttonVariants({ variant: "link" }),
-                      "h-auto p-0 text-sm font-normal text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Platform Links */}
-          <div className="space-y-3 lg:col-span-2">
-            <h4 className="text-sm font-semibold tracking-tight text-foreground">
-              Platform
-            </h4>
-            <ul className="flex flex-col space-y-1">
-              {PLATFORM_LINKS.map((item) => (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    className={cn(
-                      buttonVariants({ variant: "link" }),
-                      "h-auto p-0 text-sm font-normal text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Contact Column */}
-          <div id="contact" className="space-y-4 lg:col-span-3">
-            <h4 className="text-sm font-semibold tracking-tight text-foreground">
-              Contact & Support
-            </h4>
-
-            <div className="flex flex-col gap-2.5">
-              <a
-                href="tel:9903584253"
-                className={cn(
-                  buttonVariants({ variant: "default" }),
-                  "w-full justify-start sm:w-auto"
-                )}
-              >
-                <Phone className="mr-2 h-4 w-4" />
-                9903584253
-                <span className="ml-auto text-xs opacity-80 sm:ml-2">Direct</span>
-              </a>
-
-              <Link
-                href="#contact"
-                className={cn(
-                  buttonVariants({ variant: "outline" }),
-                  "w-full justify-start sm:w-auto"
-                )}
-              >
-                <ArrowUpRight className="mr-2 h-4 w-4" />
-                Request a Call
-                <ArrowUpRight className="ml-auto h-3.5 w-3.5 opacity-60 sm:ml-2" />
-              </Link>
-
-              <Link
-                href="#faq"
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  "w-fit px-2 text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <HelpCircle className="mr-2 h-4 w-4" />
-                Frequently Asked Questions
-              </Link>
-            </div>
-          </div>
+    <footer id="contact" className="bg-[#082e28] text-white">
+      <div className="mx-auto grid max-w-7xl gap-9 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:px-8">
+        <div>
+          <Brand />
+          <p className="mt-4 max-w-xs text-sm leading-6 text-emerald-50/75">
+            Company registration, tax filing and accounting support across
+            India.
+          </p>
         </div>
-
-        <Separator className="my-8" />
-
-        {/* Bottom Legal Bar */}
-        <div className="flex flex-col items-center justify-between gap-4 text-xs text-muted-foreground sm:flex-row">
-          <p>© Zaicom Global. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <Link href="#faq" className="hover:text-foreground transition-colors">
-              Terms of Service
-            </Link>
-            <Link href="#faq" className="hover:text-foreground transition-colors">
-              Privacy Policy
-            </Link>
-          </div>
+        <nav
+          aria-label="Services"
+          className="grid content-start gap-3 text-sm text-emerald-50/80"
+        >
+          <h2 className="mb-1 font-semibold text-white">Services</h2>
+          <Link className="hover:underline" href="/services">
+            All services
+          </Link>
+          <Link className="hover:underline" href="/categories">
+            Browse categories
+          </Link>
+        </nav>
+        <nav
+          aria-label="Accounts"
+          className="grid content-start gap-3 text-sm text-emerald-50/80"
+        >
+          <h2 className="mb-1 font-semibold text-white">Zaicom Global</h2>
+          <Link className="hover:underline" href="/#franchise">
+            Become a partner
+          </Link>
+          <Link className="hover:underline" href="/auth/sign-in">
+            Sign in
+          </Link>
+        </nav>
+        <div className="grid content-start gap-3 text-sm text-emerald-50/80">
+          <h2 className="mb-1 font-semibold text-white">Get help</h2>
+          <a className="hover:underline" href={phone.href}>
+            {phone.label}
+          </a>
+          <Link className="hover:underline" href="/#faq">
+            Common questions
+          </Link>
         </div>
       </div>
+      <p className="mx-auto max-w-7xl border-t border-white/15 px-4 py-5 text-xs text-emerald-50/75 sm:px-6 lg:px-8">
+        © Zaicom Global. All rights reserved.
+      </p>
     </footer>
   );
 }

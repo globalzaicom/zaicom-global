@@ -6,36 +6,31 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
 import { FAQS } from "./data";
 
 export function FaqSection() {
   return (
-    <section id="faq" className="w-full bg-background py-16 md:py-24">
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="mb-10 flex flex-col items-center space-y-3 text-center">
-          <Badge variant="secondary" className="font-medium">
-            Need clarity?
-          </Badge>
-          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Frequently asked questions
-          </h2>
-          <p className="max-w-xl text-sm text-muted-foreground sm:text-base">
-            Quick answers to common questions about our services, process, and
-            pricing.
-          </p>
-        </div>
-
-        {/* Accordion */}
-        <Accordion  className="w-full space-y-3">
+    <section
+      id="faq"
+      className="mx-auto grid max-w-7xl scroll-mt-20 items-start gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[2fr_3fr] lg:gap-20 lg:px-8 lg:py-24"
+    >
+      <div>
+        <p className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-emerald-800 dark:text-emerald-300">
+          Help centre
+        </p>
+        <h2 className="max-w-sm text-4xl font-semibold tracking-tight sm:text-5xl">
+          Frequently asked questions
+        </h2>
+      </div>
+      <div>
+        <Accordion className="w-full space-y-3">
           {FAQS.map((item, idx) => (
             <AccordionItem
               key={item.q}
               value={`faq-${idx}`}
-              className="rounded-xl border border-border bg-card px-5 shadow-xs transition-colors data-[state=open]:border-primary/40"
+              className="border-b border-border"
             >
-              <AccordionTrigger className="py-4 text-left text-sm font-semibold text-foreground hover:no-underline sm:text-base">
+              <AccordionTrigger className="py-5 text-left text-sm font-semibold text-foreground hover:no-underline sm:text-base">
                 {item.q}
               </AccordionTrigger>
               <AccordionContent className="pb-5 text-sm leading-relaxed text-muted-foreground">

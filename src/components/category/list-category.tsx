@@ -7,27 +7,18 @@ import {
   FolderOpen,
   Loader2,
   SearchX,
-  Sparkles,
+  LayoutGrid,
   AlertCircle,
   Plus,
-  ArrowUpRight,
   Pencil,
   Trash2,
 } from "lucide-react";
-import Link from "next/link";
 
 import { useTRPC } from "@/trpc/client";
 import { SearchInput } from "@/components/filter/search-input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { DirectoryCard } from "@/components/directory-card";
 import {
   EditCategoryDialog,
   type EditableCategory,
@@ -73,9 +64,9 @@ export function ListCategory({
   onDeleteCategory,
   badgeText = "Directory",
   title = "Browse Categories",
-  description = "Discover topics, filter by keyword, and jump straight into what you need.",
+  description = "Choose a category to see its registration, filing or accounting services.",
   searchPlaceholder = "Search categories...",
-  cardBadgeText = "Category",
+  cardBadgeText = "",
   cardActionText = "Explore services",
   defaultDescription = "Explore curated resources and items in this category.",
   showSearch = true,
@@ -110,7 +101,7 @@ export function ListCategory({
     {
       getNextPageParam: (lastPage) => lastPage.nextCursor,
       initialCursor: undefined,
-    }
+    },
   );
 
   const {
@@ -182,16 +173,16 @@ export function ListCategory({
       )}
 
       {/* Header & Search Bar Section */}
-      <div className="border-border/60 flex flex-col gap-6 border-b pb-8 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-6 rounded-2xl border border-emerald-800/10 bg-emerald-50/60 p-5 sm:p-8 dark:bg-emerald-950/30 md:flex-row md:items-end md:justify-between">
         <div className="space-y-2">
           {badgeText && (
-            <div className="bg-primary/10 text-primary inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="inline-flex items-center gap-2 text-xs uppercase font-semibold tracking-widest text-emerald-800 dark:text-emerald-300">
+              <LayoutGrid className="h-3.5 w-3.5" />
               <span>{badgeText}</span>
             </div>
           )}
           <div className="flex items-center gap-3">
-            <h1 className="text-foreground text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="text-foreground text-3xl font-semibold tracking-tight sm:text-4xl">
               {title}
             </h1>
             {showCount && !isLoading && categories.length > 0 && (
@@ -315,87 +306,61 @@ export function ListCategory({
         ) : (
           <div className={`grid gap-5 ${GRID_COLS[columns]}`}>
             {categories.map((category) => (
-              <Card
+              <DirectoryCard
                 key={category.id}
-                className="group border-border/60 bg-card hover:border-primary/40 relative flex flex-col justify-between overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                name={category.name}
+                description={category.description ?? defaultDescription}
+                action={cardActionText}
+                category
+                href={
+                  isEditorPreview
+                    ? undefined
+                    : `/categories/${category.slug}/services`
+                }
               >
-                <CardHeader className="space-y-3 pb-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground flex h-10 w-10 items-center justify-center rounded-xl transition-colors">
-                      <FolderOpen className="h-5 w-5" />
-                    </div>
+                <div className="flex items-center gap-1.5">
+                  {cardBadgeText && (
+                    <Badge variant="secondary" className="text-[11px]">
+                      {cardBadgeText}
+                    </Badge>
+                  )}
 
-                    <div className="flex items-center gap-1.5">
-                      {cardBadgeText && (
-                        <Badge variant="secondary" className="text-[11px]">
-                          {cardBadgeText}
-                        </Badge>
+                  {hasRowActions && (
+                    <div className="relative z-10 flex items-center gap-1">
+                      {canUpdate && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="text-muted-foreground hover:text-foreground h-8 w-8"
+                          aria-label={`Edit ${category.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenEdit(category);
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
                       )}
-
-                      {hasRowActions && (
-                        <div className="relative z-10 flex items-center gap-1">
-                          {canUpdate && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="text-muted-foreground hover:text-foreground h-8 w-8"
-                              aria-label={`Edit ${category.name}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenEdit(category);
-                              }}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                          {canDelete && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="text-muted-foreground hover:text-destructive h-8 w-8"
-                              aria-label={`Delete ${category.name}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenDelete(category);
-                              }}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                        </div>
+                      {canDelete && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="text-muted-foreground hover:text-destructive h-8 w-8"
+                          aria-label={`Delete ${category.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenDelete(category);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
                       )}
                     </div>
-                  </div>
-
-                  <CardTitle className="group-hover:text-primary line-clamp-1 text-lg font-semibold tracking-tight">
-                    {isEditorPreview ? (
-                      <span>{category.name}</span>
-                    ) : (
-                      <Link
-                        href={`/categories/${category.slug}/services`}
-                        className="after:absolute after:inset-0 focus:outline-none"
-                      >
-                        {category.name}
-                      </Link>
-                    )}
-                  </CardTitle>
-                </CardHeader>
-
-                <CardContent className="pb-4">
-                  <CardDescription className="line-clamp-2 text-sm leading-relaxed">
-                    {category.description ?? defaultDescription}
-                  </CardDescription>
-                </CardContent>
-
-                <CardFooter className="border-border/50 text-muted-foreground flex items-center justify-between border-t pt-3.5 text-xs font-medium">
-                  <span className="group-hover:text-primary transition-colors">
-                    {cardActionText}
-                  </span>
-                  <ArrowUpRight className="group-hover:text-primary h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </CardFooter>
-              </Card>
+                  )}
+                </div>
+              </DirectoryCard>
             ))}
           </div>
         )}

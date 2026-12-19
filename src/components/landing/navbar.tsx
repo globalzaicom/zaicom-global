@@ -1,5 +1,6 @@
 "use client";
 
+import { Brand, phone } from "./brand";
 import * as React from "react";
 import { useState } from "react";
 import Link from "next/link";
@@ -27,12 +28,11 @@ import { cn } from "@/lib/utils";
 import { UserButton } from "@/components/auth/user/user-button";
 
 const SIMPLE_LINKS = [
-  { label: "Franchise", href: "#franchise" },
-  { label: "About Us", href: "#faq" },
+  { label: "Franchise", href: "/#franchise" },
+  { label: "FAQs", href: "/#faq" },
 ];
 
-const DEFAULT_DESCRIPTION =
-  "Explore details, filings, and compliance support.";
+const DEFAULT_DESCRIPTION = "Explore details, filings, and compliance support.";
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -42,7 +42,7 @@ export function Navbar() {
     trpc.public.category.filterCategories.queryOptions({
       limit: 6,
       direction: "forward",
-    })
+    }),
   );
 
   const servicesQuery = useQuery(
@@ -50,27 +50,23 @@ export function Navbar() {
       limit: 6,
       direction: "forward",
       isActive: true,
-    })
+    }),
   );
 
   const categories = categoriesQuery.data?.categories ?? [];
   const services = servicesQuery.data?.services ?? [];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          <div className="h-9 w-9 rounded-full bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center shadow-xs">
-            ZG
-          </div>
-          <span className="font-extrabold tracking-tight text-foreground text-base sm:text-lg">
-            ZAICOM GLOBAL
-          </span>
-        </Link>
-
+    <header
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setMobileOpen(false);
+      }}
+      className="sticky top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-md"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
+        <Brand />
         {/* Desktop Base UI Navigation Menu */}
-        <NavigationMenu className="hidden md:flex">
+        <NavigationMenu className="hidden lg:flex">
           <NavigationMenuList>
             {/* Services Dropdown */}
             <NavigationMenuItem>
@@ -172,7 +168,7 @@ export function Navbar() {
                 <NavigationMenuLink
                   className={cn(
                     navigationMenuTriggerStyle(),
-                    "bg-transparent text-muted-foreground hover:text-primary"
+                    "bg-transparent text-muted-foreground hover:text-primary",
                   )}
                   render={<Link href={item.href}>{item.label}</Link>}
                 />
@@ -185,10 +181,10 @@ export function Navbar() {
         <div className="hidden sm:flex items-center gap-2.5">
           <UserButton size="icon" />
           <Link
-            href="#contact"
+            href={phone.href}
             className={cn(
               buttonVariants({ variant: "default" }),
-              "rounded-full px-5 h-9 text-xs font-semibold shadow-xs"
+              "rounded-lg px-5 h-10 text-sm font-semibold shadow-xs",
             )}
           >
             Talk to an Expert
@@ -202,15 +198,19 @@ export function Navbar() {
           aria-label="Toggle navigation menu"
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="md:hidden h-9 w-9 rounded-full text-foreground"
+          className="lg:hidden h-9 w-9 rounded-full text-foreground"
         >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {mobileOpen ? (
+            <X className="h-5 w-5" />
+          ) : (
+            <Menu className="h-5 w-5" />
+          )}
         </Button>
       </div>
 
       {/* Mobile Dropdown Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-border bg-background px-4 pt-3 pb-5 space-y-4">
+        <div className="lg:hidden max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain border-t border-border bg-background px-4 pt-3 pb-5 space-y-4">
           <nav className="flex flex-col space-y-4 text-sm font-medium text-muted-foreground">
             <div className="space-y-1">
               <div className="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-foreground/70">
@@ -296,11 +296,11 @@ export function Navbar() {
               <UserButton size="icon" />
             </div>
             <Link
-              href="#contact"
+              href={phone.href}
               onClick={() => setMobileOpen(false)}
               className={cn(
                 buttonVariants({ variant: "default" }),
-                "w-full rounded-full h-9 text-xs font-semibold shadow-xs"
+                "w-full rounded-full h-9 text-xs font-semibold shadow-xs",
               )}
             >
               Talk to an Expert
