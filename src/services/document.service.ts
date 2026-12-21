@@ -34,7 +34,8 @@ export class DocumentService {
                 mimeType: data.mimeType,
                 isRequired: data.required,
                 description: data.description,
-                serviceId: serviceId
+                serviceId: serviceId,
+                maxSizeBytes:data.maxSizeBytes
 
             },
         });
@@ -48,6 +49,7 @@ export class DocumentService {
                 isRequired: item.required,
                 description: item.description,
                 serviceId: serviceId,
+                maxSizeBytes:item.maxSizeBytes
             }))
         })
     }

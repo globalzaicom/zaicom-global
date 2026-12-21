@@ -36,6 +36,7 @@ import {
     FileSpreadsheet,
     FileText,
     FolderOpen,
+    HardDrive,
     Loader2,
     Trash2,
 } from "lucide-react";
@@ -55,7 +56,11 @@ const MIME_TYPE_META: Record<
         icon: FileText,
     },
     "image/jpeg": {
-        label: "JPEG (.jpg, .jpeg)",
+        label: "JPEG (.jpeg)",
+        icon: FileImage,
+    },
+    "image/jpg": {
+        label: "JPG (.jpg)",
         icon: FileImage,
     },
     "image/png": {
@@ -68,11 +73,35 @@ const MIME_TYPE_META: Record<
     },
 };
 
+function formatFileSize(bytes?: number | null): string | null {
+    if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) {
+        return null;
+    }
+
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let value = bytes;
+    let unitIndex = 0;
+
+    while (value >= 1024 && unitIndex < units.length - 1) {
+        value /= 1024;
+        unitIndex++;
+    }
+
+    const formatted =
+        unitIndex === 0
+            ? String(Math.round(value))
+            : value >= 10
+              ? value.toFixed(1).replace(/\.0$/, "")
+              : value.toFixed(2).replace(/\.?0+$/, "");
+
+    return `${formatted} ${units[unitIndex]}`;
+}
+
 export function RequiredDocuments({
-                                      serviceId,
-                                      canCreate = false,
-                                      canDelete = false,
-                                  }: RequiredDocumentsProps) {
+    serviceId,
+    canCreate = false,
+    canDelete = false,
+}: RequiredDocumentsProps) {
     const trpc = useTRPC();
     const [deletingId, setDeletingId] = React.useState<string | null>(null);
 
@@ -236,6 +265,7 @@ export function RequiredDocuments({
                                 icon: FileText,
                             };
                             const MimeIcon = mimeMeta.icon;
+                            const formattedSize = formatFileSize(doc.maxSizeBytes);
 
                             return (
                                 <li
@@ -249,9 +279,9 @@ export function RequiredDocuments({
 
                                         <div className="min-w-0 flex-1 space-y-1.5">
                                             <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-foreground text-sm font-semibold leading-none">
-                          {doc.name}
-                        </span>
+                                                <span className="text-foreground text-sm font-semibold leading-none">
+                                                    {doc.name}
+                                                </span>
 
                                                 <Badge
                                                     variant={doc.isRequired ? "default" : "secondary"}
@@ -260,7 +290,9 @@ export function RequiredDocuments({
                                                     {doc.isRequired && (
                                                         <CheckCircle2 className="size-3" />
                                                     )}
-                                                    <span>{doc.isRequired ? "Mandatory" : "Optional"}</span>
+                                                    <span>
+                                                        {doc.isRequired ? "Mandatory" : "Optional"}
+                                                    </span>
                                                 </Badge>
 
                                                 <Badge
@@ -269,6 +301,17 @@ export function RequiredDocuments({
                                                 >
                                                     {mimeMeta.label}
                                                 </Badge>
+
+                                                {formattedSize && (
+                                                    <Badge
+                                                        variant="outline"
+                                                        className="bg-background inline-flex items-center gap-1 text-[11px] font-normal tabular-nums"
+                                                        title={`${doc.maxSizeBytes.toLocaleString()} bytes`}
+                                                    >
+                                                        <HardDrive className="text-muted-foreground size-3" />
+                                                        <span>Max {formattedSize}</span>
+                                                    </Badge>
+                                                )}
                                             </div>
 
                                             {doc.description && (

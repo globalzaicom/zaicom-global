@@ -36,25 +36,46 @@ import { Plus, Loader2 } from "lucide-react";
 
 interface CreateRequiredDocumentFormProps {
     serviceId: string;
-    success:()=>void
+    success: () => void;
 }
 
-const MIME_TYPE_OPTIONS = [
+const MIME_TYPE_OPTIONS: {
+    label: string;
+    value: CreateDocumentRequirementWithServiceIdSchema["mimeType"];
+}[] = [
     { label: "PDF Document (.pdf)", value: "application/pdf" },
-    { label: "JPEG Image (.jpg, .jpeg)", value: "image/jpeg" },
+    { label: "JPEG Image (.jpeg)", value: "image/jpeg" },
+    { label: "JPG Image (.jpg)", value: "image/jpg" },
     { label: "PNG Image (.png)", value: "image/png" },
-    {
-        label: "Word Document (.docx)",
-        value:
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    },
 ];
 
+const SIZE_PRESETS = [
+    { label: "500 KB", bytes: 500 * 1024 },
+    { label: "1 MB", bytes: 1 * 1024 * 1024 },
+    { label: "2 MB", bytes: 2 * 1024 * 1024 },
+    { label: "5 MB", bytes: 5 * 1024 * 1024 },
+    { label: "10 MB", bytes: 10 * 1024 * 1024 },
+];
+
+type SizeUnit = "MB" | "KB";
+
+const BYTES_PER_UNIT: Record<SizeUnit, number> = {
+    KB: 1024,
+    MB: 1024 * 1024,
+};
+
+function bytesToUnitValue(bytes: number, unit: SizeUnit): string {
+    if (!bytes) return "";
+    const raw = bytes / BYTES_PER_UNIT[unit];
+    return Number(raw.toFixed(2)).toString();
+}
+
 export function CreateRequiredDocumentForm({
-                                               serviceId,
-    success
-                                           }: CreateRequiredDocumentFormProps) {
+    serviceId,
+    success,
+}: CreateRequiredDocumentFormProps) {
     const [open, setOpen] = React.useState(false);
+    const [sizeUnit, setSizeUnit] = React.useState<SizeUnit>("MB");
     const trpc = useTRPC();
 
     const createRequiredDocumentMutation = useMutation(
@@ -64,9 +85,9 @@ export function CreateRequiredDocumentForm({
                 // Invalidate relevant queries if needed:
                 // queryClient.invalidateQueries({ queryKey: trpc.admin.document.list.queryKey({ serviceId }) });
                 form.reset();
+                setSizeUnit("MB");
                 setOpen(false);
-                success()
-
+                success();
             },
             onError: (error) => {
                 toast.error(error.message || "Failed to create document requirement");
@@ -80,6 +101,7 @@ export function CreateRequiredDocumentForm({
         mimeType: "application/pdf",
         required: false,
         description: "",
+        maxSizeBytes: 5 * 1024 * 1024,
     };
 
     const form = useForm({
@@ -92,11 +114,11 @@ export function CreateRequiredDocumentForm({
         },
     });
 
-    // Reset form when dialog closes
     const handleOpenChange = (nextOpen: boolean) => {
         setOpen(nextOpen);
         if (!nextOpen) {
             form.reset();
+            setSizeUnit("MB");
         }
     };
 
@@ -168,7 +190,11 @@ export function CreateRequiredDocumentForm({
                                     <Select
                                         value={field.state.value}
                                         onValueChange={(value) => {
-                                            if (value) field.handleChange(value);
+                                            if (value) {
+                                                field.handleChange(
+                                                    value as CreateDocumentRequirementWithServiceIdSchema["mimeType"]
+                                                );
+                                            }
                                         }}
                                     >
                                         <SelectTrigger id={field.name} className="w-full">
@@ -182,6 +208,101 @@ export function CreateRequiredDocumentForm({
                                             ))}
                                         </SelectContent>
                                     </Select>
+                                    {isInvalid && (
+                                        <p className="text-xs text-destructive">
+                                            {field.state.meta.errors
+                                                .map((err) =>
+                                                    typeof err === "string" ? err : err?.message
+                                                )
+                                                .join(", ")}
+                                        </p>
+                                    )}
+                                </div>
+                            );
+                        }}
+                    />
+
+                    {/* Max File Size + Quick Select Presets */}
+                    <form.Field
+                        name="maxSizeBytes"
+                        children={(field) => {
+                            const isInvalid =
+                                field.state.meta.isTouched && !field.state.meta.isValid;
+                            const currentBytes = field.state.value ?? 0;
+
+                            return (
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <Label htmlFor={field.name}>Max File Size</Label>
+                                        <span className="text-xs text-muted-foreground">
+                                            {currentBytes.toLocaleString()} bytes
+                                        </span>
+                                    </div>
+
+                                    <div className="flex gap-2">
+                                        <Input
+                                            id={field.name}
+                                            name={field.name}
+                                            type="number"
+                                            min={0.1}
+                                            step="any"
+                                            placeholder={sizeUnit === "MB" ? "5" : "500"}
+                                            value={bytesToUnitValue(currentBytes, sizeUnit)}
+                                            onBlur={field.handleBlur}
+                                            onChange={(e) => {
+                                                const parsed = parseFloat(e.target.value);
+                                                if (Number.isNaN(parsed) || parsed < 0) {
+                                                    field.handleChange(0);
+                                                    return;
+                                                }
+                                                field.handleChange(
+                                                    Math.round(parsed * BYTES_PER_UNIT[sizeUnit])
+                                                );
+                                            }}
+                                            aria-invalid={isInvalid}
+                                        />
+
+                                        <Select
+                                            value={sizeUnit}
+                                            onValueChange={(value) => {
+                                                if (value === "MB" || value === "KB") {
+                                                    setSizeUnit(value);
+                                                }
+                                            }}
+                                        >
+                                            <SelectTrigger className="w-24 shrink-0">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="MB">MB</SelectItem>
+                                                <SelectItem value="KB">KB</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+
+                                    <div className="flex flex-wrap gap-1.5 pt-1">
+                                        {SIZE_PRESETS.map((preset) => {
+                                            const isSelected = currentBytes === preset.bytes;
+                                            return (
+                                                <Button
+                                                    key={preset.label}
+                                                    type="button"
+                                                    size="xs"
+                                                    variant={isSelected ? "default" : "outline"}
+                                                    onClick={() => {
+                                                        setSizeUnit(
+                                                            preset.bytes >= 1024 * 1024 ? "MB" : "KB"
+                                                        );
+                                                        field.handleChange(preset.bytes);
+                                                        field.handleBlur();
+                                                    }}
+                                                >
+                                                    {preset.label}
+                                                </Button>
+                                            );
+                                        })}
+                                    </div>
+
                                     {isInvalid && (
                                         <p className="text-xs text-destructive">
                                             {field.state.meta.errors
@@ -252,7 +373,7 @@ export function CreateRequiredDocumentForm({
                     />
 
                     <DialogFooter className="pt-2">
-                        {/* Base UI DialogClose uses `render` instead of `asChild` */}
+                        {/* Base UI DialogClose uses `render` instead of Radix's `asChild` */}
                         <DialogClose
                             render={
                                 <Button

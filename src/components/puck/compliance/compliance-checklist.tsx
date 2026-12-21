@@ -10,6 +10,7 @@ import {
   FolderOpen,
   FileCode2,
   ClipboardCheck,
+  HardDrive,
 } from "lucide-react";
 
 import { useTRPC } from "@/trpc/client";
@@ -32,6 +33,7 @@ export type RequiredDocumentItem = {
   description: string | null;
   serviceId: string;
   mimeType: string;
+  maxSizeBytes: number;
   isRequired: boolean;
 };
 
@@ -43,6 +45,7 @@ export interface ComplianceCheckListProps {
   filterMode?: "all" | "required" | "optional";
   columns?: 1 | 2 | 3;
   showMimeType?: boolean;
+  showMaxSize?: boolean;
   showSummaryCounts?: boolean;
   footerNote?: string;
 }
@@ -113,6 +116,30 @@ function formatMimeTypes(mimeType: string): string[] {
   return labels;
 }
 
+function formatFileSize(bytes?: number | null): string | null {
+  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) {
+    return null;
+  }
+
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unitIndex = 0;
+
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex++;
+  }
+
+  const formatted =
+    unitIndex === 0
+      ? String(Math.round(value))
+      : value >= 10
+        ? value.toFixed(1).replace(/\.0$/, "")
+        : value.toFixed(2).replace(/\.?0+$/, "");
+
+  return `${formatted} ${units[unitIndex]}`;
+}
+
 export function ComplianceCheckList({
   serviceId,
   eyebrow = "Document Checklist",
@@ -121,6 +148,7 @@ export function ComplianceCheckList({
   filterMode = "all",
   columns = 2,
   showMimeType = true,
+  showMaxSize = true,
   showSummaryCounts = true,
   footerNote = "All uploaded documents are linked to your order and reviewed during verification.",
 }: ComplianceCheckListProps) {
@@ -317,6 +345,10 @@ export function ComplianceCheckList({
             <div className={cn("grid w-full gap-4 sm:gap-5", GRID_CLASS[columns])}>
               {visibleDocs.map((doc) => {
                 const formatLabels = formatMimeTypes(doc.mimeType);
+                const maxSizeLabel = formatFileSize(doc.maxSizeBytes);
+                const hasMetaRow =
+                  (showMimeType && formatLabels.length > 0) ||
+                  (showMaxSize && Boolean(maxSizeLabel));
 
                 return (
                   <Card
@@ -348,21 +380,39 @@ export function ComplianceCheckList({
                           "Provide a clear, legible copy of this document for verification."}
                       </CardDescription>
 
-                      {showMimeType && formatLabels.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-3.5">
-                          <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                            <FileCode2 className="size-3.5" aria-hidden="true" />
-                            <span>Formats:</span>
-                          </span>
-                          {formatLabels.map((label, idx) => (
+                      {hasMetaRow && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3.5">
+                          {showMimeType && formatLabels.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                <FileCode2 className="size-3.5" aria-hidden="true" />
+                                <span>Formats:</span>
+                              </span>
+                              {formatLabels.map((label, idx) => (
+                                <Badge
+                                  key={idx}
+                                  variant="outline"
+                                  className="rounded-md px-2 py-0.5 text-[11px] font-medium"
+                                >
+                                  {label}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+
+                          {showMaxSize && maxSizeLabel && (
                             <Badge
-                              key={idx}
                               variant="outline"
-                              className="rounded-md px-2 py-0.5 text-[11px] font-medium"
+                              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums"
+                              title={`${doc.maxSizeBytes.toLocaleString()} bytes`}
                             >
-                              {label}
+                              <HardDrive
+                                className="size-3 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              <span>Max {maxSizeLabel}</span>
                             </Badge>
-                          ))}
+                          )}
                         </div>
                       )}
                     </CardContent>
@@ -432,6 +482,14 @@ export const ComplianceCheckListBlock: ComponentConfig<ComplianceCheckListProps>
         { label: "Hide", value: false },
       ],
     },
+    showMaxSize: {
+      type: "radio",
+      label: "Show Max File Size",
+      options: [
+        { label: "Show", value: true },
+        { label: "Hide", value: false },
+      ],
+    },
     showSummaryCounts: {
       type: "radio",
       label: "Show Document Count Badges",
@@ -454,6 +512,7 @@ export const ComplianceCheckListBlock: ComponentConfig<ComplianceCheckListProps>
     filterMode: "all",
     columns: 2,
     showMimeType: true,
+    showMaxSize: true,
     showSummaryCounts: true,
     footerNote:
       "All uploaded documents are linked to your order and reviewed during verification.",

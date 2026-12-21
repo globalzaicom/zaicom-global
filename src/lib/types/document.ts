@@ -32,7 +32,8 @@ export const createDocumentRequirementSchema = z.object({
     name: z.string().trim().min(1, "Document name is required").max(100, "Document name must be less than 100 characters"),
     description: z.string().trim().optional(),
     mimeType:allowedMimeTypeSchema,
-    required:z.boolean()
+    required:z.boolean(),
+    maxSizeBytes: z.number().int().positive()
 })
 
 export const createDocumentRequirementWithServiceIdSchema=z.object({

@@ -84,10 +84,53 @@ interface CreateServiceFormProps {
 }
 
 const steps = [
-    { title: "Create Service", icon: <Toolbox className="size-4" /> },
-    { title: "Documents Requirements", icon: <Files className="size-4" /> },
-    { title: "Price", icon: <IndianRupee className="size-4" /> },
+    {
+        title: "Service Details",
+        icon: <Toolbox className="size-4 shrink-0" />,
+    },
+    {
+        title: "Documents",
+        icon: <Files className="size-4 shrink-0" />,
+    },
+    {
+        title: "Price",
+        icon: <IndianRupee className="size-4 shrink-0" />,
+    },
 ];
+
+type SizeUnit = "MB" | "KB";
+
+const BYTES_PER_UNIT: Record<SizeUnit, number> = {
+    KB: 1024,
+    MB: 1024 * 1024,
+};
+
+const DEFAULT_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+
+const SIZE_PRESETS = [
+    { label: "500 KB", bytes: 500 * 1024 },
+    { label: "1 MB", bytes: 1 * 1024 * 1024 },
+    { label: "2 MB", bytes: 2 * 1024 * 1024 },
+    { label: "5 MB", bytes: 5 * 1024 * 1024 },
+    { label: "10 MB", bytes: 10 * 1024 * 1024 },
+];
+
+function bytesToUnitValue(bytes: number, unit: SizeUnit): string {
+    if (!bytes) return "";
+    const raw = bytes / BYTES_PER_UNIT[unit];
+    return Number(raw.toFixed(2)).toString();
+}
+
+function formatMaxSize(bytes: number): string {
+    if (!bytes) return "0 B";
+    if (bytes >= 1024 * 1024) {
+        return `${Number((bytes / (1024 * 1024)).toFixed(2))} MB`;
+    }
+    if (bytes >= 1024) {
+        return `${Number((bytes / 1024).toFixed(2))} KB`;
+    }
+    return `${bytes} B`;
+}
 
 function computeFinalPrice(
     amount: number,
@@ -103,10 +146,14 @@ function computeFinalPrice(
     return Number((safeAmount + safeComm).toFixed(2));
 }
 
-function computeGstAmount(finalPrice: number, gstRate: number): number {
-    const safeFinal = Number.isFinite(finalPrice) ? Math.max(0, finalPrice) : 0;
+function computeGstAmount(baseAmount: number, gstRate: number): number {
+    const safeAmount = Number.isFinite(baseAmount) ? Math.max(0, baseAmount) : 0;
     const safeGst = Number.isFinite(gstRate) ? Math.max(0, gstRate) : 0;
-    return Number(((safeFinal * safeGst) / 100).toFixed(2));
+    return Number(((safeAmount * safeGst) / 100).toFixed(2));
+}
+
+function computeMerchantPayable(amount: number, gstRate: number): number {
+    return Number((amount + computeGstAmount(amount, gstRate)).toFixed(2));
 }
 
 function computePayableTotal(finalPrice: number, gstRate: number): number {
@@ -147,6 +194,10 @@ export function CreateServiceFormDialog({
     const [docDescription, setDocDescription] = useState("");
     const [docMimeType, setDocMimeType] =
         useState<AllowedMimeTypeSchema>("application/pdf");
+    const [docMaxSizeBytes, setDocMaxSizeBytes] = useState<number>(
+        DEFAULT_MAX_SIZE_BYTES
+    );
+    const [docSizeUnit, setDocSizeUnit] = useState<SizeUnit>("MB");
     const [docRequired, setDocRequired] = useState(true);
     const [docError, setDocError] = useState<string | null>(null);
 
@@ -176,7 +227,7 @@ export function CreateServiceFormDialog({
                   .find((cat) => cat.slug === normalizedSlug) ?? null
             : null);
 
-    const resolvedCategoryId = resolvedCategory?.id ?? "";
+    const resolvedCategoryId = resolvedCategory?.id ?? undefined;
 
     const defaultValues: CreateServiceStepSchema = {
         service: {
@@ -271,10 +322,18 @@ export function CreateServiceFormDialog({
     });
 
     useEffect(() => {
-        if (resolvedCategoryId) {
-            form.setFieldValue("service.categoryId", resolvedCategoryId);
-        }
+        form.setFieldValue("service.categoryId", resolvedCategoryId);
     }, [resolvedCategoryId, form]);
+
+    const resetDocDraft = () => {
+        setDocName("");
+        setDocDescription("");
+        setDocMimeType("application/pdf");
+        setDocMaxSizeBytes(DEFAULT_MAX_SIZE_BYTES);
+        setDocSizeUnit("MB");
+        setDocRequired(true);
+        setDocError(null);
+    };
 
     const handleReset = () => {
         form.reset({
@@ -286,11 +345,7 @@ export function CreateServiceFormDialog({
         });
         setIsSlugManuallyEdited(false);
         setSubmitError(null);
-        setDocName("");
-        setDocDescription("");
-        setDocMimeType("application/pdf");
-        setDocRequired(true);
-        setDocError(null);
+        resetDocDraft();
         setStep(1);
     };
 
@@ -299,6 +354,7 @@ export function CreateServiceFormDialog({
             name: docName.trim(),
             description: docDescription.trim() ? docDescription.trim() : undefined,
             mimeType: docMimeType,
+            maxSizeBytes: docMaxSizeBytes,
             required: docRequired,
         });
 
@@ -313,10 +369,7 @@ export function CreateServiceFormDialog({
         const currentDocs = form.getFieldValue("documents") ?? [];
         form.setFieldValue("documents", [...currentDocs, parsed.data]);
 
-        setDocName("");
-        setDocDescription("");
-        setDocMimeType("application/pdf");
-        setDocRequired(true);
+        resetDocDraft();
     };
 
     const handleRemoveDocument = (indexToRemove: number) => {
@@ -414,20 +467,20 @@ export function CreateServiceFormDialog({
                                 }}
                                 className="mx-auto w-full max-w-xl pt-2"
                             >
-                                <StepperNav className="w-full items-center justify-between gap-2">
+                                <StepperNav className="w-full items-start justify-between gap-2">
                                     {steps.map((item, index) => (
                                         <StepperItem
                                             key={item.title}
                                             step={index + 1}
-                                            className="relative flex flex-1 flex-col items-center justify-center"
+                                            className="relative flex min-w-0 flex-1 flex-col items-center justify-center"
                                         >
                                             <StepperTrigger className="flex w-full flex-col items-center justify-center gap-2 text-center">
                                                 <StepperIndicator className="mx-auto">
                                                     {index + 1}
                                                 </StepperIndicator>
-                                                <span className="group-data-[state=inactive]/step:text-muted-foreground inline-flex items-center justify-center gap-1.5 text-center text-xs font-semibold sm:text-sm">
+                                                <span className="group-data-[state=inactive]/step:text-muted-foreground inline-flex items-center justify-center gap-1.5 text-center text-xs font-semibold whitespace-nowrap sm:text-sm">
                                                     {item.icon}
-                                                    {item.title}
+                                                    <span>{item.title}</span>
                                                 </span>
                                             </StepperTrigger>
                                         </StepperItem>
@@ -466,7 +519,9 @@ export function CreateServiceFormDialog({
                                                             <CategoryCombobox
                                                                 value={field.state.value ?? ""}
                                                                 onChange={(nextCategoryId) => {
-                                                                    field.handleChange(nextCategoryId);
+                                                                    field.handleChange(
+                                                                        nextCategoryId || undefined
+                                                                    );
                                                                     field.handleBlur();
                                                                 }}
                                                                 onBlur={field.handleBlur}
@@ -722,6 +777,85 @@ export function CreateServiceFormDialog({
                                                     </Field>
                                                 </div>
 
+                                                {/* Max File Size + Quick Select Presets */}
+                                                <Field data-invalid={Boolean(docError)}>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <FieldLabel htmlFor="doc-max-size">
+                                                            Max File Size
+                                                        </FieldLabel>
+                                                        <span className="text-muted-foreground text-xs tabular-nums">
+                                                            {formatMaxSize(docMaxSizeBytes)} (
+                                                            {docMaxSizeBytes.toLocaleString()} bytes)
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="border-input bg-background focus-within:ring-ring flex h-10 items-stretch overflow-hidden rounded-md border focus-within:ring-1">
+                                                        <Input
+                                                            id="doc-max-size"
+                                                            type="number"
+                                                            min={0.1}
+                                                            step="any"
+                                                            placeholder={docSizeUnit === "MB" ? "5" : "500"}
+                                                            value={bytesToUnitValue(docMaxSizeBytes, docSizeUnit)}
+                                                            onChange={(e) => {
+                                                                if (docError) setDocError(null);
+                                                                const parsed = parseFloat(e.target.value);
+                                                                if (Number.isNaN(parsed) || parsed < 0) {
+                                                                    setDocMaxSizeBytes(0);
+                                                                    return;
+                                                                }
+                                                                setDocMaxSizeBytes(
+                                                                    Math.round(parsed * BYTES_PER_UNIT[docSizeUnit])
+                                                                );
+                                                            }}
+                                                            className="h-full flex-1 border-0 bg-transparent tabular-nums shadow-none focus-visible:ring-0"
+                                                        />
+
+                                                        <Select
+                                                            value={docSizeUnit}
+                                                            onValueChange={(value) => {
+                                                                if (value === "MB" || value === "KB") {
+                                                                    setDocSizeUnit(value);
+                                                                }
+                                                            }}
+                                                        >
+                                                            <SelectTrigger className="border-input bg-muted/40 h-full w-20 shrink-0 rounded-none border-0 border-l px-3 shadow-none focus:ring-0">
+                                                                <SelectValue />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                <SelectGroup>
+                                                                    <SelectItem value="MB">MB</SelectItem>
+                                                                    <SelectItem value="KB">KB</SelectItem>
+                                                                </SelectGroup>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+
+                                                    <div className="flex flex-wrap gap-1.5 pt-1">
+                                                        {SIZE_PRESETS.map((preset) => {
+                                                            const isSelected = docMaxSizeBytes === preset.bytes;
+                                                            return (
+                                                                <Button
+                                                                    key={preset.label}
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant={isSelected ? "default" : "outline"}
+                                                                    onClick={() => {
+                                                                        if (docError) setDocError(null);
+                                                                        setDocSizeUnit(
+                                                                            preset.bytes >= 1024 * 1024 ? "MB" : "KB"
+                                                                        );
+                                                                        setDocMaxSizeBytes(preset.bytes);
+                                                                    }}
+                                                                    className="h-7 px-2.5 text-xs"
+                                                                >
+                                                                    {preset.label}
+                                                                </Button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </Field>
+
                                                 <Field>
                                                     <FieldLabel htmlFor="doc-description">
                                                         Description (Optional)
@@ -804,6 +938,9 @@ export function CreateServiceFormDialog({
                                                                                 </span>
                                                                                 <span className="bg-muted text-muted-foreground rounded px-2 py-0.5 font-mono text-xs">
                                                                                     {doc.mimeType}
+                                                                                </span>
+                                                                                <span className="bg-muted text-muted-foreground rounded px-2 py-0.5 text-xs tabular-nums">
+                                                                                    Max {formatMaxSize(doc.maxSizeBytes)}
                                                                                 </span>
                                                                                 <span
                                                                                     className={`rounded px-2 py-0.5 text-xs font-medium ${
@@ -1027,8 +1164,8 @@ export function CreateServiceFormDialog({
                                                                     className="h-10 tabular-nums"
                                                                 />
                                                                 <FieldDescription>
-                                                                    Applied on top of final price for customer
-                                                                    billing.
+                                                                    Applied on top of base amount for merchant
+                                                                    payable and final price for customer billing.
                                                                 </FieldDescription>
                                                                 {isInvalid && (
                                                                     <FieldError errors={field.state.meta.errors} />
@@ -1049,12 +1186,20 @@ export function CreateServiceFormDialog({
                                                     ] as const
                                                 }
                                                 children={([amount, commType, commValue, gst]) => {
+                                                    const baseGstAmount = computeGstAmount(amount, gst);
+                                                    const merchantPayable = computeMerchantPayable(
+                                                        amount,
+                                                        gst
+                                                    );
                                                     const finalPrice = computeFinalPrice(
                                                         amount,
                                                         commType,
                                                         commValue
                                                     );
-                                                    const gstAmount = computeGstAmount(finalPrice, gst);
+                                                    const customerGstAmount = computeGstAmount(
+                                                        finalPrice,
+                                                        gst
+                                                    );
                                                     const totalPayable = computePayableTotal(
                                                         finalPrice,
                                                         gst
@@ -1089,7 +1234,32 @@ export function CreateServiceFormDialog({
                                                             <div className="border-border/60 bg-muted/20 space-y-1.5 rounded-lg border p-3 text-xs">
                                                                 <div className="flex items-center justify-between">
                                                                     <span className="text-muted-foreground">
-                                                                        Final Price
+                                                                        Base Amount
+                                                                    </span>
+                                                                    <span className="font-medium tabular-nums">
+                                                                        ₹{amount.toFixed(2)}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="flex items-center justify-between">
+                                                                    <span className="text-muted-foreground">
+                                                                        Base GST ({gst}%)
+                                                                    </span>
+                                                                    <span className="font-medium tabular-nums">
+                                                                        ₹{baseGstAmount.toFixed(2)}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="flex items-center justify-between font-medium">
+                                                                    <span className="text-muted-foreground">
+                                                                        Merchant Payable (Base + GST)
+                                                                    </span>
+                                                                    <span className="tabular-nums">
+                                                                        ₹{merchantPayable.toFixed(2)}
+                                                                    </span>
+                                                                </div>
+                                                                <Separator className="my-1.5" />
+                                                                <div className="flex items-center justify-between">
+                                                                    <span className="text-muted-foreground">
+                                                                        Final Price (Before GST)
                                                                     </span>
                                                                     <span className="font-medium tabular-nums">
                                                                         ₹{finalPrice.toFixed(2)}
@@ -1097,10 +1267,10 @@ export function CreateServiceFormDialog({
                                                                 </div>
                                                                 <div className="flex items-center justify-between">
                                                                     <span className="text-muted-foreground">
-                                                                        GST ({gst}%)
+                                                                        Customer GST ({gst}%)
                                                                     </span>
                                                                     <span className="font-medium tabular-nums">
-                                                                        ₹{gstAmount.toFixed(2)}
+                                                                        ₹{customerGstAmount.toFixed(2)}
                                                                     </span>
                                                                 </div>
                                                                 <Separator className="my-1.5" />

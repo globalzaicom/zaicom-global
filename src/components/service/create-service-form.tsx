@@ -90,6 +90,40 @@ const steps = [
   },
 ];
 
+type SizeUnit = "MB" | "KB";
+
+const BYTES_PER_UNIT: Record<SizeUnit, number> = {
+  KB: 1024,
+  MB: 1024 * 1024,
+};
+
+const DEFAULT_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+
+const SIZE_PRESETS = [
+  { label: "500 KB", bytes: 500 * 1024 },
+  { label: "1 MB", bytes: 1 * 1024 * 1024 },
+  { label: "2 MB", bytes: 2 * 1024 * 1024 },
+  { label: "5 MB", bytes: 5 * 1024 * 1024 },
+  { label: "10 MB", bytes: 10 * 1024 * 1024 },
+];
+
+function bytesToUnitValue(bytes: number, unit: SizeUnit): string {
+  if (!bytes) return "";
+  const raw = bytes / BYTES_PER_UNIT[unit];
+  return Number(raw.toFixed(2)).toString();
+}
+
+function formatMaxSize(bytes: number): string {
+  if (!bytes) return "0 B";
+  if (bytes >= 1024 * 1024) {
+    return `${Number((bytes / (1024 * 1024)).toFixed(2))} MB`;
+  }
+  if (bytes >= 1024) {
+    return `${Number((bytes / 1024).toFixed(2))} KB`;
+  }
+  return `${bytes} B`;
+}
+
 function computeFinalPrice(
   amount: number,
   commType: "FIXED" | "PERCENTAGE" | string,
@@ -138,6 +172,10 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
   const [docDescription, setDocDescription] = useState("");
   const [docMimeType, setDocMimeType] =
     useState<AllowedMimeTypeSchema>("application/pdf");
+  const [docMaxSizeBytes, setDocMaxSizeBytes] = useState<number>(
+    DEFAULT_MAX_SIZE_BYTES
+  );
+  const [docSizeUnit, setDocSizeUnit] = useState<SizeUnit>("MB");
   const [docRequired, setDocRequired] = useState(true);
   const [docError, setDocError] = useState<string | null>(null);
 
@@ -208,14 +246,20 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
     },
   });
 
-  const handleReset = () => {
-    form.reset();
-    setIsSlugManuallyEdited(false);
+  const resetDocDraft = () => {
     setDocName("");
     setDocDescription("");
     setDocMimeType("application/pdf");
+    setDocMaxSizeBytes(DEFAULT_MAX_SIZE_BYTES);
+    setDocSizeUnit("MB");
     setDocRequired(true);
     setDocError(null);
+  };
+
+  const handleReset = () => {
+    form.reset();
+    setIsSlugManuallyEdited(false);
+    resetDocDraft();
     setCanSubmitForm(false);
     setStep(1);
   };
@@ -225,6 +269,7 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
       name: docName.trim(),
       description: docDescription.trim() ? docDescription.trim() : undefined,
       mimeType: docMimeType,
+      maxSizeBytes: docMaxSizeBytes,
       required: docRequired,
     });
 
@@ -239,10 +284,7 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
     const currentDocs = form.getFieldValue("documents") ?? [];
     form.setFieldValue("documents", [...currentDocs, parsed.data]);
 
-    setDocName("");
-    setDocDescription("");
-    setDocMimeType("application/pdf");
-    setDocRequired(true);
+    resetDocDraft();
   };
 
   const handleRemoveDocument = (indexToRemove: number) => {
@@ -571,6 +613,84 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                     </Field>
                   </div>
 
+                  {/* Max File Size + Quick Select Presets */}
+                  <Field data-invalid={Boolean(docError)}>
+                    <div className="flex items-center justify-between">
+                      <FieldLabel htmlFor="doc-max-size">
+                        Max File Size
+                      </FieldLabel>
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {docMaxSizeBytes.toLocaleString()} bytes
+                      </span>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <Input
+                        id="doc-max-size"
+                        type="number"
+                        min={0.1}
+                        step="any"
+                        placeholder={docSizeUnit === "MB" ? "5" : "500"}
+                        value={bytesToUnitValue(docMaxSizeBytes, docSizeUnit)}
+                        onChange={(e) => {
+                          if (docError) setDocError(null);
+                          const parsed = parseFloat(e.target.value);
+                          if (Number.isNaN(parsed) || parsed < 0) {
+                            setDocMaxSizeBytes(0);
+                            return;
+                          }
+                          setDocMaxSizeBytes(
+                            Math.round(parsed * BYTES_PER_UNIT[docSizeUnit])
+                          );
+                        }}
+                        className="h-10 bg-background tabular-nums"
+                      />
+
+                      <Select
+                        value={docSizeUnit}
+                        onValueChange={(value) => {
+                          if (value === "MB" || value === "KB") {
+                            setDocSizeUnit(value);
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="h-10 w-24 shrink-0 bg-background">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="MB">MB</SelectItem>
+                            <SelectItem value="KB">KB</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {SIZE_PRESETS.map((preset) => {
+                        const isSelected = docMaxSizeBytes === preset.bytes;
+                        return (
+                          <Button
+                            key={preset.label}
+                            type="button"
+                            size="sm"
+                            variant={isSelected ? "default" : "outline"}
+                            onClick={() => {
+                              if (docError) setDocError(null);
+                              setDocSizeUnit(
+                                preset.bytes >= 1024 * 1024 ? "MB" : "KB"
+                              );
+                              setDocMaxSizeBytes(preset.bytes);
+                            }}
+                            className="h-7 px-2.5 text-xs"
+                          >
+                            {preset.label}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </Field>
+
                   <Field>
                     <FieldLabel htmlFor="doc-description">
                       Description (Optional)
@@ -650,6 +770,9 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                                   </span>
                                   <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
                                     {doc.mimeType}
+                                  </span>
+                                  <span className="rounded bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
+                                    Max {formatMaxSize(doc.maxSizeBytes)}
                                   </span>
                                   <span
                                     className={`rounded px-2 py-0.5 text-xs font-medium ${

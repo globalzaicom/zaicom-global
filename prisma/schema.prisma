@@ -158,15 +158,16 @@ model Service {
 }
 
 model DocumentRequirement {
-  id          String   @id @default(uuid())
-  serviceId   String
-  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
-  mimeType    String
-  isRequired  Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(uuid())
+  serviceId    String
+  service      Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  mimeType     String
+  isRequired   Boolean  @default(true)
+  maxSizeBytes Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@index([serviceId])
   @@map("document_requirements")

@@ -71,6 +71,7 @@ interface RequiredDocumentItem {
   serviceId: string;
   mimeType: string;
   isRequired: boolean;
+  maxSizeBytes: number;
 }
 
 interface FileUploadItemData {
@@ -110,10 +111,34 @@ function formatINR(val: unknown): string {
   });
 }
 
+function formatFileSize(bytes?: number | null): string | null {
+  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) {
+    return null;
+  }
+
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unitIndex = 0;
+
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex++;
+  }
+
+  const formatted =
+    unitIndex === 0
+      ? String(Math.round(value))
+      : value >= 10
+        ? value.toFixed(1).replace(/\.0$/, "")
+        : value.toFixed(2).replace(/\.?0+$/, "");
+
+  return `${formatted} ${units[unitIndex]}`;
+}
+
 /**
- * Normalizes `@/components/file-upload` `onSuccess` item into `createDocumentSchema`.
- * Handles wrapped (`item.result.data`), semi-wrapped (`item.data` / `item.result`),
- * and flat (`item.key`) response shapes.
+- Normalizes `@/components/file-upload` `onSuccess` item into `createDocumentSchema`.
+- Handles wrapped (`item.result.data`), semi-wrapped (`item.data` / `item.result`),
+- and flat (`item.key`) response shapes.
  */
 function normalizeUploadedDocument(
   reqDoc: RequiredDocumentItem,
@@ -892,7 +917,7 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
                           />
                         </InputGroup>
                         <FieldDescription>
-                          Optional instructions included with your order.
+                          Optional instructions included with this order.
                         </FieldDescription>
                         {isInvalid && (
                           <FieldError errors={field.state.meta.errors} />
@@ -950,6 +975,9 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
                             const matchedUpload = uploadedDocs.find(
                               (u) => u.name === reqDoc.name
                             );
+                            const maxSizeLabel = formatFileSize(
+                              reqDoc.maxSizeBytes
+                            );
 
                             return (
                               <div
@@ -965,6 +993,14 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
                                       <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
                                         {reqDoc.mimeType}
                                       </span>
+                                      {maxSizeLabel && (
+                                        <span
+                                          className="rounded bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground"
+                                          title={`${reqDoc.maxSizeBytes.toLocaleString()} bytes`}
+                                        >
+                                          Max {maxSizeLabel}
+                                        </span>
+                                      )}
                                       <span
                                         className={`rounded px-2 py-0.5 text-xs font-medium ${
                                           reqDoc.isRequired
@@ -1009,15 +1045,14 @@ export function UserOrderForm({ serviceId }: UserOrderFormProps) {
                                       </span>
                                     </div>
                                     <span className="shrink-0 tabular-nums text-muted-foreground">
-                                      {(matchedUpload.sizeBytes / 1024).toFixed(
-                                        1
-                                      )}{" "}
-                                      KB
+                                      {formatFileSize(matchedUpload.sizeBytes) ??
+                                        `${(matchedUpload.sizeBytes / 1024).toFixed(1)} KB`}
                                     </span>
                                   </div>
                                 ) : (
                                   <FileUpload
                                     accept={reqDoc.mimeType}
+                                    maxSize={reqDoc.maxSizeBytes}
                                     multiple={false}
                                     autoUpload
                                     onSuccess={(uploaded) => {
