@@ -34,14 +34,12 @@ import {
   type CreateCategorySchema,
 } from "@/lib/types/category";
 import { useTRPC } from "@/trpc/client";
-import {useState} from "react";
-import slugify from "slugify"
+import { useState } from "react";
+import slugify from "slugify";
 
 interface CreateCategoryFormProps {
   categoryId?: string;
 }
-
-
 
 export function CreateCategoryForm({ categoryId }: CreateCategoryFormProps) {
   const trpc = useTRPC();
@@ -210,7 +208,7 @@ export function CreateCategoryForm({ categoryId }: CreateCategoryFormProps) {
                 const isInvalid =
                   field.state.meta.isTouched && !field.state.meta.isValid;
                 const charCount = (field.state.value ?? "").length;
-                const maxChars = 100;
+                const maxChars = 250;
 
                 return (
                   <Field data-invalid={isInvalid}>
@@ -261,7 +259,11 @@ export function CreateCategoryForm({ categoryId }: CreateCategoryFormProps) {
 
       <CardFooter className="flex items-center justify-end gap-2.5 bg-muted/20 py-4">
         <form.Subscribe
-          selector={(state) => [state.canSubmit, state.isSubmitting, state.isDirty]}
+          selector={(state) => [
+            state.canSubmit,
+            state.isSubmitting,
+            state.isDirty,
+          ]}
           children={([canSubmit, isSubmitting, isDirty]) => (
             <>
               <Button

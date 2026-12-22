@@ -27,7 +27,7 @@ export interface EditableCategory {
 interface EditCategoryDialogProps {
     category: EditableCategory | null;
     onOpenChange: (open: boolean) => void;
-    onSuccess?: () => void ;
+    onSuccess?: () => void;
 }
 
 function normalizeSlug(value: string): string {
@@ -37,11 +37,11 @@ function normalizeSlug(value: string): string {
 function getZodFieldError(
     schemaField:
         | {
-        safeParse: (val: unknown) => {
-            success: boolean;
-            error?: { issues?: Array<{ message?: string }> };
-        };
-    }
+              safeParse: (val: unknown) => {
+                  success: boolean;
+                  error?: { issues?: Array<{ message?: string }> };
+              };
+          }
         | undefined,
     value: unknown
 ): string | undefined {
@@ -51,11 +51,13 @@ function getZodFieldError(
     return result.error?.issues?.[0]?.message || "Invalid value.";
 }
 
+const MAX_DESCRIPTION_CHARS = 250;
+
 export function EditCategoryDialog({
-                                       category,
-                                       onOpenChange,
-                                       onSuccess,
-                                   }: EditCategoryDialogProps) {
+    category,
+    onOpenChange,
+    onSuccess,
+}: EditCategoryDialogProps) {
     const trpc = useTRPC();
     const queryClient = useQueryClient();
     const [serverError, setServerError] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export function EditCategoryDialog({
                     queryKey: trpc.public.category.filterCategories.infiniteQueryKey(),
                 });
                 if (onSuccess) {
-                     onSuccess();
+                    onSuccess();
                 }
                 onOpenChange(false);
             },
@@ -285,6 +287,9 @@ export function EditCategoryDialog({
                                 onChange: ({ value }) => {
                                     const trimmed = (value ?? "").trim();
                                     if (!trimmed) return undefined;
+                                    if (trimmed.length > MAX_DESCRIPTION_CHARS) {
+                                        return `Description must be ${MAX_DESCRIPTION_CHARS} characters or fewer.`;
+                                    }
                                     return getZodFieldError(
                                         updateCategorySchema.shape.description,
                                         trimmed
@@ -292,31 +297,47 @@ export function EditCategoryDialog({
                                 },
                             }}
                         >
-                            {(field) => (
-                                <div className="space-y-1.5">
-                                    <label
-                                        htmlFor={field.name}
-                                        className="text-foreground text-xs font-medium"
-                                    >
-                                        Description
-                                    </label>
-                                    <Textarea
-                                        id={field.name}
-                                        name={field.name}
-                                        value={field.state.value ?? ""}
-                                        onBlur={field.handleBlur}
-                                        onChange={(e) => field.handleChange(e.target.value)}
-                                        placeholder="Optional category description"
-                                        rows={3}
-                                        disabled={isSubmitting}
-                                    />
-                                    {field.state.meta.errors.length > 0 && (
-                                        <p className="text-destructive text-xs font-medium">
-                                            {String(field.state.meta.errors[0])}
-                                        </p>
-                                    )}
-                                </div>
-                            )}
+                            {(field) => {
+                                const charCount = (field.state.value ?? "").length;
+
+                                return (
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <label
+                                                htmlFor={field.name}
+                                                className="text-foreground text-xs font-medium"
+                                            >
+                                                Description
+                                            </label>
+                                            <span
+                                                className={`text-xs tabular-nums ${
+                                                    charCount >= MAX_DESCRIPTION_CHARS
+                                                        ? "font-medium text-destructive"
+                                                        : "text-muted-foreground"
+                                                }`}
+                                            >
+                                                {charCount}/{MAX_DESCRIPTION_CHARS}
+                                            </span>
+                                        </div>
+                                        <Textarea
+                                            id={field.name}
+                                            name={field.name}
+                                            value={field.state.value ?? ""}
+                                            onBlur={field.handleBlur}
+                                            onChange={(e) => field.handleChange(e.target.value)}
+                                            placeholder="Optional category description"
+                                            rows={3}
+                                            maxLength={MAX_DESCRIPTION_CHARS}
+                                            disabled={isSubmitting}
+                                        />
+                                        {field.state.meta.errors.length > 0 && (
+                                            <p className="text-destructive text-xs font-medium">
+                                                {String(field.state.meta.errors[0])}
+                                            </p>
+                                        )}
+                                    </div>
+                                );
+                            }}
                         </form.Field>
 
                         <form.Subscribe selector={(state) => state.errorMap.onSubmit}>

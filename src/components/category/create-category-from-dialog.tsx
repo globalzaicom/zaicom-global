@@ -270,7 +270,7 @@ export function CreateCategoryFormDialog({
                   const isInvalid =
                     field.state.meta.isTouched && !field.state.meta.isValid;
                   const charCount = (field.state.value ?? "").length;
-                  const maxChars = 100;
+                  const maxChars = 250;
 
                   return (
                     <Field data-invalid={isInvalid}>
