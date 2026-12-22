@@ -51,6 +51,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import {
   Stepper,
@@ -98,6 +99,7 @@ const BYTES_PER_UNIT: Record<SizeUnit, number> = {
 };
 
 const DEFAULT_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_DOC_DESCRIPTION_CHARS = 250;
 
 const SIZE_PRESETS = [
   { label: "500 KB", bytes: 500 * 1024 },
@@ -692,15 +694,28 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="doc-description">
-                      Description (Optional)
-                    </FieldLabel>
-                    <Input
+                    <div className="flex items-center justify-between gap-2">
+                      <FieldLabel htmlFor="doc-description">
+                        Description (Optional)
+                      </FieldLabel>
+                      <span
+                        className={`text-xs tabular-nums ${
+                          docDescription.length >= MAX_DOC_DESCRIPTION_CHARS
+                            ? "font-medium text-destructive"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {docDescription.length}/{MAX_DOC_DESCRIPTION_CHARS}
+                      </span>
+                    </div>
+                    <Textarea
                       id="doc-description"
                       value={docDescription}
                       onChange={(e) => setDocDescription(e.target.value)}
                       placeholder="e.g. Clear scan of front side showing PAN number"
-                      className="h-10 bg-background"
+                      rows={3}
+                      maxLength={MAX_DOC_DESCRIPTION_CHARS}
+                      className="min-h-20 resize-none bg-background"
                     />
                   </Field>
 

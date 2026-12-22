@@ -51,6 +51,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import {
     Stepper,
@@ -106,6 +107,7 @@ const BYTES_PER_UNIT: Record<SizeUnit, number> = {
 };
 
 const DEFAULT_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_DOC_DESCRIPTION_CHARS = 250;
 
 const SIZE_PRESETS = [
     { label: "500 KB", bytes: 500 * 1024 },
@@ -857,15 +859,32 @@ export function CreateServiceFormDialog({
                                                 </Field>
 
                                                 <Field>
-                                                    <FieldLabel htmlFor="doc-description">
-                                                        Description (Optional)
-                                                    </FieldLabel>
-                                                    <Input
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <FieldLabel htmlFor="doc-description">
+                                                            Description (Optional)
+                                                        </FieldLabel>
+                                                        <span
+                                                            className={`text-xs tabular-nums ${
+                                                                docDescription.length >=
+                                                                MAX_DOC_DESCRIPTION_CHARS
+                                                                    ? "text-destructive font-medium"
+                                                                    : "text-muted-foreground"
+                                                            }`}
+                                                        >
+                                                            {docDescription.length}/
+                                                            {MAX_DOC_DESCRIPTION_CHARS}
+                                                        </span>
+                                                    </div>
+                                                    <Textarea
                                                         id="doc-description"
                                                         value={docDescription}
-                                                        onChange={(e) => setDocDescription(e.target.value)}
+                                                        onChange={(e) =>
+                                                            setDocDescription(e.target.value)
+                                                        }
                                                         placeholder="e.g. Clear scan of front side showing PAN number"
-                                                        className="bg-background h-10"
+                                                        rows={3}
+                                                        maxLength={MAX_DOC_DESCRIPTION_CHARS}
+                                                        className="bg-background min-h-20 resize-none"
                                                     />
                                                 </Field>
 
