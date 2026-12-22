@@ -41,6 +41,7 @@ export interface CurrentPricePayload {
     commType: CommType;
     commValue: DecimalLike;
     finalPrice: DecimalLike;
+    gstRate: DecimalLike;
     isActive: boolean;
 }
 
@@ -57,6 +58,19 @@ export interface ServicePricingCardProps {
     showCommissionBadge?: boolean;
     features?: { label: string }[];
     isEditorPreview?: boolean;
+}
+
+function toNumber(value: DecimalLike | undefined | null): number {
+    if (value === undefined || value === null) return 0;
+    if (typeof value === "number") return Number.isNaN(value) ? 0 : value;
+    const raw =
+        typeof value === "object" && typeof value.toNumber === "function"
+            ? value.toNumber()
+            : typeof value === "object" && typeof value.toString === "function"
+                ? value.toString()
+                : String(value);
+    const num = Number(raw);
+    return Number.isNaN(num) ? 0 : num;
 }
 
 function formatMoney(value: DecimalLike | undefined | null): string {
@@ -77,13 +91,9 @@ function computeCommissionDisplay(
     price: CurrentPricePayload,
     currencySymbol: string
 ): string {
-    const commVal = Number(
-        typeof price.commValue === "object" && price.commValue.toString
-            ? price.commValue.toString()
-            : price.commValue
-    );
+    const commVal = toNumber(price.commValue);
     if (price.commType === "PERCENTAGE") {
-        return `${Number.isNaN(commVal) ? price.commValue : commVal}%`;
+        return `${commVal}%`;
     }
     return `${currencySymbol}${formatMoney(price.commValue)}`;
 }
@@ -196,6 +206,11 @@ export function ServicePricingCard({
         );
     }
 
+    const baseFinalPrice = toNumber(price.finalPrice);
+    const gstRate = toNumber(price.gstRate);
+    const gstAmount = (baseFinalPrice * gstRate) / 100;
+    const totalWithGst = baseFinalPrice + gstAmount;
+
     return (
         <section className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
             <Card className="border-primary/25 relative overflow-hidden shadow-md">
@@ -231,31 +246,37 @@ export function ServicePricingCard({
                     <div className="border-border/70 bg-muted/40 flex flex-col justify-between gap-3 rounded-2xl border p-5 sm:flex-row sm:items-end">
                         <div>
                             <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                                Total Payable
+                                Total Payable (incl. {gstRate}% GST)
                             </p>
                             <div className="mt-1 flex items-baseline gap-1">
                                 <span className="text-muted-foreground text-xl font-semibold">
                                     {currencySymbol}
                                 </span>
                                 <span className="text-foreground text-4xl font-extrabold tracking-tight">
-                                    {formatMoney(price.finalPrice)}
+                                    {formatMoney(totalWithGst)}
                                 </span>
                             </div>
                         </div>
 
-                        {showCommissionBadge && (
-                            <Badge variant="outline" className="w-fit gap-1.5 py-1 text-xs">
-                                <Receipt className="h-3.5 w-3.5" />
-                                <span>
-                                    {price.commType === "PERCENTAGE"
-                                        ? `${computeCommissionDisplay(price, currencySymbol)} Fee`
-                                        : `${computeCommissionDisplay(price, currencySymbol)} Service Fee`}
-                                </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant="secondary" className="w-fit py-1 text-xs">
+                                GST Rate: {gstRate}%
                             </Badge>
-                        )}
+
+                            {showCommissionBadge && (
+                                <Badge variant="outline" className="w-fit gap-1.5 py-1 text-xs">
+                                    <Receipt className="h-3.5 w-3.5" />
+                                    <span>
+                                        {price.commType === "PERCENTAGE"
+                                            ? `${computeCommissionDisplay(price, currencySymbol)} Fee`
+                                            : `${computeCommissionDisplay(price, currencySymbol)} Service Fee`}
+                                    </span>
+                                </Badge>
+                            )}
+                        </div>
                     </div>
 
-                    {/* Base & Fee Breakdown */}
+                    {/* Base, Fee & GST Breakdown */}
                     {showBreakdown && (
                         <div className="border-border/60 bg-card space-y-2.5 rounded-xl border p-4 text-sm">
                             <div className="flex items-center justify-between">
@@ -276,13 +297,33 @@ export function ServicePricingCard({
                                 </span>
                             </div>
 
+                            <div className="flex items-center justify-between">
+                                <span className="text-muted-foreground">
+                                    Subtotal (Before GST)
+                                </span>
+                                <span className="font-medium tabular-nums">
+                                    {currencySymbol}
+                                    {formatMoney(baseFinalPrice)}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-between">
+                                <span className="text-muted-foreground">
+                                    GST ({gstRate}%)
+                                </span>
+                                <span className="font-medium tabular-nums">
+                                    + {currencySymbol}
+                                    {formatMoney(gstAmount)}
+                                </span>
+                            </div>
+
                             <Separator />
 
                             <div className="flex items-center justify-between font-semibold">
-                                <span>Final Amount</span>
+                                <span>Final Amount (incl. GST)</span>
                                 <span className="text-primary tabular-nums">
                                     {currencySymbol}
-                                    {formatMoney(price.finalPrice)}
+                                    {formatMoney(totalWithGst)}
                                 </span>
                             </div>
                         </div>
