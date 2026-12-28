@@ -1,5 +1,5 @@
 import { DB } from "@/lib/prisma";
-import { CreateOrderStepMerchantSchema } from "@/lib/types/order";
+import { CreateOrderStepAdminSchema } from "@/lib/types/order";
 import { DocumentService } from "@/services/document.service";
 import { PriceService } from "@/services/price.service";
 import { ServiceService } from "@/services/service.service";
@@ -11,7 +11,7 @@ import { RazorpayService } from "@/services/razorpay.service";
 import { generateReceiptNo } from "@/lib/helpers/generate-receipt";
 import { PaymentService } from "@/services/payment.service";
 import { VerifyPaymentSchema } from "@/lib/types/razorpay";
-import {OrderFilterSchema} from "@/lib/types/order";
+import { OrderFilterSchema } from "@/lib/types/order";
 
 export class OrderService {
     private readonly db: DB;
@@ -34,7 +34,7 @@ export class OrderService {
         this.paymentService = new PaymentService(db);
     }
 
-    async createOrder(data: CreateOrderStepMerchantSchema, merchantId?: string) {
+    async createOrder(data: CreateOrderStepAdminSchema & { role: "merchant" | "user" | "admin", creatorId: string },) {
         const service = await this.serviceService.getServiceById(data.serviceId);
         if (!service) {
             throw new TRPCError({
@@ -48,6 +48,58 @@ export class OrderService {
                 message: "service not Active"
             })
         }
+        if (service.type === "QUOTATION") {
+            if (!data.price) {
+                throw new TRPCError({
+                    code: "BAD_REQUEST",
+                    message: "Price required for quotation services"
+                })
+            }
+            const checkout = await this.checkoutService.createCheckout(data.checkout);
+            const order = await this.db.order.create({
+                data: {
+                    quantity: data.quantity,
+                    userId: data.userId,
+                    merchantId: data.role === "merchant" ? data.creatorId : data.role === "admin" ? data.merchantId : undefined,
+                    serviceId: service.id,
+                    baseAmount: data.price.amount,
+                    commissionAmount: data.price.commType == "FIXED" ? data.price.commValue : data.price.amount * (data.price.commValue / 100),
+                    amount: data.price.finalPrice,
+                    gstRate: data.price.gst,
+                    checkoutId: checkout.id,
+                    createdById: data.creatorId
+
+                }
+            })
+            await this.createOrderDocuments(data.documents, order.id);
+            await this.statusService.createStatus({ orderId: order.id, status: "PLACED" });
+
+            const paymentOrder = await this.razorpayService.createOrder({
+                orderId: order.id,
+                currency: "INR",
+                amount: (data.role === "admin" || data.role === "merchant") ? (data.price.amount + (data.price.amount * (data.price.gst / 100))) * data.quantity : (data.price.finalPrice + data.price.finalPrice * (data.price.gst / 100)) * data.quantity,
+                receipt: generateReceiptNo(30),
+                userId: data.creatorId,
+                name: checkout.fullName,
+                email: checkout.email,
+                phone: checkout.phone
+            })
+
+            await this.paymentService.createPayment({
+                userId: data.creatorId,
+                orderId: order.id,
+                txnId: paymentOrder.id,
+                provider: "RAZORPAY",
+                currency: "INR",
+                amount: (data.role === "admin" || data.role === "merchant") ? (data.price.amount + (data.price.amount * (data.price.gst / 100))) * data.quantity : (data.price.finalPrice + data.price.finalPrice * (data.price.gst / 100)) * data.quantity,
+            })
+
+            return {
+                order: order,
+                payment: paymentOrder,
+            }
+
+        }
 
         const currentPrice = await this.priceService.getCurrentPriceByServiceId(service.id);
         if (!currentPrice) {
@@ -60,15 +112,17 @@ export class OrderService {
         const checkout = await this.checkoutService.createCheckout(data.checkout);
         const order = await this.db.order.create({
             data: {
+                quantity: data.quantity,
                 userId: data.userId,
-                merchantId: merchantId,
+                merchantId: data.role === "merchant" ? data.creatorId : data.role === "admin" ? data.merchantId : undefined,
                 serviceId: service.id,
                 priceId: currentPrice.id,
                 baseAmount: currentPrice.amount,
-                commissionAmount: currentPrice.commType=="FIXED"?currentPrice.commValue:Number(currentPrice.amount)*(Number(currentPrice.commValue)/100),
+                commissionAmount: currentPrice.commType == "FIXED" ? currentPrice.commValue : Number(currentPrice.amount) * (Number(currentPrice.commValue) / 100),
                 amount: currentPrice.finalPrice,
-                gstRate:currentPrice.gstRate,
-                checkoutId: checkout.id
+                gstRate: currentPrice.gstRate,
+                checkoutId: checkout.id,
+                createdById: data.creatorId
             }
         })
 
@@ -78,26 +132,26 @@ export class OrderService {
         const paymentOrder = await this.razorpayService.createOrder({
             orderId: order.id,
             currency: "INR",
-            amount: merchantId ? Number(currentPrice.amount)+(Number(currentPrice.amount)*Number(currentPrice.gstRate)/100) : Number(currentPrice.finalPrice)+(Number(currentPrice.finalPrice)*Number(currentPrice.gstRate)/100),
+            amount: (data.role === "admin" || data.role === "merchant") ? (Number(currentPrice.amount) + (Number(currentPrice.amount) * Number(currentPrice.gstRate) / 100)) * data.quantity : (Number(currentPrice.finalPrice) + (Number(currentPrice.finalPrice) * Number(currentPrice.gstRate) / 100)) * data.quantity,
             receipt: generateReceiptNo(30),
-            userId: merchantId ? merchantId : data.userId,
+            userId: data.creatorId,
             name: checkout.fullName,
             email: checkout.email,
             phone: checkout.phone
         })
 
         await this.paymentService.createPayment({
-            userId: merchantId ? merchantId : data.userId,
+            userId: data.creatorId,
             orderId: order.id,
             txnId: paymentOrder.id,
             provider: "RAZORPAY",
             currency: "INR",
-            amount: merchantId ? Number(currentPrice.amount)+(Number(currentPrice.amount)*Number(currentPrice.gstRate)/100) : Number(currentPrice.finalPrice)+(Number(currentPrice.finalPrice)*Number(currentPrice.gstRate)/100),
+            amount: (data.role === "admin" || data.role === "merchant") ? (Number(currentPrice.amount) + (Number(currentPrice.amount) * Number(currentPrice.gstRate) / 100)) * data.quantity : (Number(currentPrice.finalPrice) + (Number(currentPrice.finalPrice) * Number(currentPrice.gstRate) / 100)) * data.quantity,
         })
 
         return {
-            order:order,
-            payment:paymentOrder,
+            order: order,
+            payment: paymentOrder,
         }
 
 
@@ -280,34 +334,40 @@ export class OrderService {
     }
 
 
-    async filterOrders(filter:OrderFilterSchema,role?:"user"|"merchant",userId?:string){
-        const { cursor, limit,search } = filter;
+    async filterOrders(filter: OrderFilterSchema, role?: "user" | "merchant", userId?: string) {
+        const { cursor, limit, search } = filter;
         const limitPlusOne = limit ? limit + 1 : 10 + 1;
         const orders = await this.db.order.findMany({
-            where:{
-                ...(search&&{
-                    OR:[
-                        {service:{
-                            name:{ contains: search, mode: "insensitive" }
-                        }},
-                        {service:{
-                                slug:{ contains: search, mode: "insensitive" }
-                            }},
-                        {service:{
-                                description:{ contains: search, mode: "insensitive" }
-                        }}
+            where: {
+                ...(search && {
+                    OR: [
+                        {
+                            service: {
+                                name: { contains: search, mode: "insensitive" }
+                            }
+                        },
+                        {
+                            service: {
+                                slug: { contains: search, mode: "insensitive" }
+                            }
+                        },
+                        {
+                            service: {
+                                description: { contains: search, mode: "insensitive" }
+                            }
+                        }
                     ]
                 }),
-                ...(role&&role==="user"&&{
-                    userId:userId,
+                ...(role && role === "user" && {
+                    userId: userId,
                 }),
-                ...(role&&role==="merchant"&&{
-                    merchantId:userId,
+                ...(role && role === "merchant" && {
+                    merchantId: userId,
                 })
             },
             take: limitPlusOne,
-            include:{
-                service:true
+            include: {
+                service: true
             },
 
             ...(cursor && { cursor: { id: cursor } }),
@@ -324,46 +384,46 @@ export class OrderService {
         };
     }
 
-    async createExistingOrderPayment(orderId:string,userId:string,merchantId?:string){
+    async createExistingOrderPayment({ orderId, creatorId, role }: { orderId: string, creatorId: string, role: "user" | "admin" | "merchant" }) {
         const order = await this.db.order.findUnique({
-            where:{
+            where: {
                 id: orderId,
             },
-            include:{
-                checkout:true
+            include: {
+                checkout: true
             }
         })
-        if(!order){
+        if (!order) {
             throw new TRPCError({
-                code:"NOT_FOUND",
-                message:"order not found"
+                code: "NOT_FOUND",
+                message: "order not found"
             })
         }
-        if(order.status !=='PLACED'){
+        if (order.status !== 'PLACED') {
             throw new TRPCError({
-                code:"BAD_REQUEST",
-                message:"only placed order can initiate payment"
+                code: "BAD_REQUEST",
+                message: "only placed order can initiate payment"
             })
         }
 
         const paymentOrder = await this.razorpayService.createOrder({
             orderId: order.id,
             currency: "INR",
-            amount: merchantId ? Number(order.baseAmount)+(Number(order.baseAmount)*Number(order.gstRate)/100) : Number(order.amount)+(Number(order.amount)*Number(order.gstRate)/100),
+            amount: (role === "admin" || role === "merchant") ? (Number(order.baseAmount) + (Number(order.baseAmount) * Number(order.gstRate) / 100)) * order.quantity : (Number(order.amount) + (Number(order.amount) * Number(order.gstRate) / 100)) * order.quantity,
             receipt: generateReceiptNo(30),
-            userId: merchantId ? merchantId : userId,
+            userId: creatorId,
             name: order.checkout.fullName,
             email: order.checkout.email,
             phone: order.checkout.phone
         })
 
         await this.paymentService.createPayment({
-            userId: merchantId ? merchantId : userId,
+            userId:creatorId,
             orderId: order.id,
             txnId: paymentOrder.id,
             provider: "RAZORPAY",
             currency: "INR",
-            amount: merchantId ? Number(order.baseAmount)+(Number(order.baseAmount)*Number(order.gstRate)/100) : Number(order.amount)+(Number(order.amount)*Number(order.gstRate)/100),
+           amount: (role === "admin" || role === "merchant") ? (Number(order.baseAmount) + (Number(order.baseAmount) * Number(order.gstRate) / 100)) * order.quantity : (Number(order.amount) + (Number(order.amount) * Number(order.gstRate) / 100)) * order.quantity,
         })
 
         return paymentOrder

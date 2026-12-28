@@ -1,11 +1,11 @@
-import {adminProcedure, createTRPCRouter} from "@/server/api/trpc";
-import {createServiceStepSchema,editServiceSchema} from "@/lib/types/service";
-import {auth} from "@/lib/auth";
-import {inferRouterOutputs, TRPCError} from "@trpc/server";
-import {ServiceService} from "@/services/service.service";
-import {DocumentService} from "@/services/document.service";
-import {PriceService} from "@/services/price.service";
-import {z} from "zod";
+import { adminProcedure, createTRPCRouter } from "@/server/api/trpc";
+import { createServiceStepSchema, editServiceSchema } from "@/lib/types/service";
+import { auth } from "@/lib/auth";
+import { inferRouterOutputs, TRPCError } from "@trpc/server";
+import { ServiceService } from "@/services/service.service";
+import { DocumentService } from "@/services/document.service";
+import { PriceService } from "@/services/price.service";
+import { z } from "zod";
 
 export const serviceRouter = createTRPCRouter({
     createService: adminProcedure
@@ -17,9 +17,9 @@ export const serviceRouter = createTRPCRouter({
                     body: {
                         userId: user.id,
                         permissions: {
-                            "service":["create"],
-                            "documentRequirement":["create"],
-                            "price":["create"]
+                            "service": ["create"],
+                            "documentRequirement": ["create"],
+                            "price": ["create"]
                         }
                     }
                 })
@@ -37,7 +37,7 @@ export const serviceRouter = createTRPCRouter({
                     const documentService = new DocumentService(db);
                     const createdDocuments = await documentService.createManyDocumentRequirement(input.documents, createdService.id);
                     const priceService = new PriceService(db);
-                    const createdPrice = await priceService.createPrice(input.price, createdService.id)
+                    const createdPrice = input.price !== undefined ? await priceService.createPrice(input.price, createdService.id) : undefined
                     return {
                         service: createdService,
                         documents: createdDocuments,
@@ -46,7 +46,7 @@ export const serviceRouter = createTRPCRouter({
 
                 });
             } catch (error) {
-                
+
                 if (error instanceof TRPCError) {
                     throw error;
                 }
@@ -60,7 +60,7 @@ export const serviceRouter = createTRPCRouter({
             }
         }),
 
-        getServiceDetailsBySlug: adminProcedure
+    getServiceDetailsBySlug: adminProcedure
         .input(z.string()).mutation(async ({ input, ctx }) => {
             try {
                 const user = ctx.session.user;
@@ -68,7 +68,7 @@ export const serviceRouter = createTRPCRouter({
                     body: {
                         userId: user.id,
                         permissions: {
-                            "service":["read"]
+                            "service": ["read"]
                         }
                     }
                 })
@@ -80,10 +80,10 @@ export const serviceRouter = createTRPCRouter({
                     });
                 }
 
-               const serviceService =new ServiceService(ctx.db);
-               return await serviceService.getServiceDetailsBySlug(input);
+                const serviceService = new ServiceService(ctx.db);
+                return await serviceService.getServiceDetailsBySlug(input);
             } catch (error) {
-                
+
                 if (error instanceof TRPCError) {
                     throw error;
                 }
@@ -97,14 +97,14 @@ export const serviceRouter = createTRPCRouter({
             }
         }),
 
-    deActivateService:adminProcedure.input(z.uuid()).mutation(async ({ input, ctx }) => {
-        try{
+    deActivateService: adminProcedure.input(z.uuid()).mutation(async ({ input, ctx }) => {
+        try {
             const user = ctx.session.user;
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
                     permissions: {
-                        "service":["deActivate"],
+                        "service": ["deActivate"],
                     }
                 }
             })
@@ -116,9 +116,9 @@ export const serviceRouter = createTRPCRouter({
                 });
             }
 
-            const serviceService =new ServiceService(ctx.db);
+            const serviceService = new ServiceService(ctx.db);
             return await serviceService.deActiveService(input);
-        }catch (error){
+        } catch (error) {
             if (error instanceof TRPCError) {
                 throw error;
             }
@@ -129,14 +129,14 @@ export const serviceRouter = createTRPCRouter({
             });
         }
     }),
-    activeService:adminProcedure.input(z.uuid()).mutation(async ({ input, ctx }) => {
-        try{
+    activeService: adminProcedure.input(z.uuid()).mutation(async ({ input, ctx }) => {
+        try {
             const user = ctx.session.user;
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
                     permissions: {
-                        "service":["activate"],
+                        "service": ["activate"],
                     }
                 }
             })
@@ -148,9 +148,9 @@ export const serviceRouter = createTRPCRouter({
                 });
             }
 
-            const serviceService =new ServiceService(ctx.db);
+            const serviceService = new ServiceService(ctx.db);
             return await serviceService.activateService(input);
-        }catch (error){
+        } catch (error) {
             if (error instanceof TRPCError) {
                 throw error;
             }
@@ -161,14 +161,14 @@ export const serviceRouter = createTRPCRouter({
             });
         }
     }),
-    updateService:adminProcedure.input(editServiceSchema).mutation(async ({ input, ctx }) => {
-        try{
+    updateService: adminProcedure.input(editServiceSchema).mutation(async ({ input, ctx }) => {
+        try {
             const user = ctx.session.user;
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
                     permissions: {
-                        "service":["update"],
+                        "service": ["update"],
                     }
                 }
             })
@@ -180,9 +180,9 @@ export const serviceRouter = createTRPCRouter({
                 });
             }
 
-            const serviceService =new ServiceService(ctx.db);
+            const serviceService = new ServiceService(ctx.db);
             return await serviceService.updateService(input)
-        }catch (error){
+        } catch (error) {
             if (error instanceof TRPCError) {
                 throw error;
             }
@@ -193,14 +193,14 @@ export const serviceRouter = createTRPCRouter({
             });
         }
     }),
-    deleteService:adminProcedure.input(z.uuid()).mutation(async ({ input, ctx }) => {
-        try{
+    deleteService: adminProcedure.input(z.uuid()).mutation(async ({ input, ctx }) => {
+        try {
             const user = ctx.session.user;
             const hasPermission = await auth.api.userHasPermission({
                 body: {
                     userId: user.id,
                     permissions: {
-                        "service":["delete"],
+                        "service": ["delete"],
                     }
                 }
             })
@@ -212,9 +212,9 @@ export const serviceRouter = createTRPCRouter({
                 });
             }
 
-            const serviceService =new ServiceService(ctx.db);
+            const serviceService = new ServiceService(ctx.db);
             return await serviceService.deleteService(input)
-        }catch (error){
+        } catch (error) {
             if (error instanceof TRPCError) {
                 throw error;
             }

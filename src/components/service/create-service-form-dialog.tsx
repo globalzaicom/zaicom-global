@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import slugify from "slugify";
 import {
@@ -73,7 +73,7 @@ import {
     createDocumentRequirementSchema,
     type AllowedMimeTypeSchema,
 } from "@/lib/types/document";
-import { createPriceSchema } from "@/lib/types/price";
+import { requiresPrice, serviceSubmissionSchema } from "@/lib/types/service-pricing";
 import { useTRPC } from "@/trpc/client";
 
 interface CreateServiceFormProps {
@@ -84,7 +84,7 @@ interface CreateServiceFormProps {
     onOpenChange?: (open: boolean) => void;
 }
 
-const steps = [
+const allSteps = [
     {
         title: "Service Details",
         icon: <Toolbox className="size-4 shrink-0" />,
@@ -162,17 +162,13 @@ function computePayableTotal(finalPrice: number, gstRate: number): number {
     return Number((finalPrice + computeGstAmount(finalPrice, gstRate)).toFixed(2));
 }
 
-function getStepSchema(stepNumber: number) {
-    switch (stepNumber) {
-        case 1:
-            return createServiceStepSchema.pick({ service: true });
-        case 2:
-            return createServiceStepSchema.pick({ documents: true });
-        case 3:
-            return createServiceStepSchema.pick({ price: true });
-        default:
-            return createServiceStepSchema;
-    }
+const serviceStep = createServiceStepSchema.pick({ service: true });
+const documentsStep = createServiceStepSchema.pick({ documents: true });
+
+function isStepValid(values: CreateServiceStepSchema, step: number) {
+    if (step === 1) return serviceStep.safeParse(values).success;
+    if (step === 2) return documentsStep.safeParse(values).success;
+    return serviceSubmissionSchema.safeParse(values).success;
 }
 
 export function CreateServiceFormDialog({
@@ -233,6 +229,7 @@ export function CreateServiceFormDialog({
 
     const defaultValues: CreateServiceStepSchema = {
         service: {
+            type: "FLAT",
             name: "",
             slug: "",
             description: "",
@@ -256,23 +253,22 @@ export function CreateServiceFormDialog({
     const form = useForm({
         defaultValues,
         validators: {
-            onChange: createServiceStepSchema,
+            onChange: serviceSubmissionSchema,
+            onSubmit: serviceSubmissionSchema,
         },
         onSubmit: async ({ value }) => {
-            if (step !== steps.length) return;
+            if (step !== (requiresPrice(value.service.type) ? allSteps.length : 2)) return;
 
             const targetCategoryId =
                 resolvedCategoryId || value.service.categoryId?.trim() || undefined;
 
-            const normalizedPrice = {
-                ...value.price,
-                gst: Number.isFinite(value.price.gst) ? Math.max(0, value.price.gst) : 0,
-                finalPrice: computeFinalPrice(
-                    value.price.amount,
-                    value.price.commType,
-                    value.price.commValue
-                ),
-            };
+            const { price } = value;
+            const normalizedPrice = requiresPrice(value.service.type) && price
+                ? {
+                    ...price,
+                    finalPrice: computeFinalPrice(price.amount, price.commType, price.commValue),
+                }
+                : undefined;
 
             const candidate: CreateServiceStepSchema = {
                 ...value,
@@ -283,7 +279,7 @@ export function CreateServiceFormDialog({
                 price: normalizedPrice,
             };
 
-            const parsed = createServiceStepSchema.safeParse(candidate);
+            const parsed = serviceSubmissionSchema.safeParse(candidate);
             if (!parsed.success) {
                 const firstIssue = parsed.error.issues[0];
                 const fieldPath = firstIssue?.path?.join(".") || "form";
@@ -293,14 +289,7 @@ export function CreateServiceFormDialog({
 
             setSubmitError(null);
 
-            const payload: CreateServiceStepSchema = {
-                ...parsed.data,
-                service: {
-                    ...parsed.data.service,
-                    categoryId: targetCategoryId,
-                },
-                price: createPriceSchema.parse(parsed.data.price),
-            };
+            const payload = parsed.data;
 
             await toast.promise(createServiceMutation.mutateAsync(payload), {
                 loading: "Creating service...",
@@ -308,20 +297,15 @@ export function CreateServiceFormDialog({
                 error: (err) => `Error creating service: ${err.message}`,
             });
 
-            form.reset({
-                ...defaultValues,
-                service: {
-                    ...defaultValues.service,
-                    categoryId: resolvedCategoryId,
-                },
-            });
-            setIsSlugManuallyEdited(false);
-            setSubmitError(null);
-            setStep(1);
+            handleReset();
             setDialogOpen(false);
             onSuccess?.();
         },
     });
+
+    const serviceType = useSelector(form.store, (state) => state.values.service.type);
+    const showPrice = requiresPrice(serviceType);
+    const steps = showPrice ? allSteps : allSteps.slice(0, 2);
 
     useEffect(() => {
         form.setFieldValue("service.categoryId", resolvedCategoryId);
@@ -388,6 +372,7 @@ export function CreateServiceFormDialog({
         nextCommValue?: number
     ) => {
         const currentPrice = form.getFieldValue("price");
+        if (!currentPrice) return;
         const amount = nextAmount ?? currentPrice.amount;
         const commType = nextCommType ?? currentPrice.commType;
         const commValue = nextCommValue ?? currentPrice.commValue;
@@ -396,9 +381,6 @@ export function CreateServiceFormDialog({
             computeFinalPrice(amount, commType, commValue)
         );
     };
-
-    const isStepValid = (values: CreateServiceStepSchema, stepNumber: number) =>
-        getStepSchema(stepNumber).safeParse(values).success;
 
     const handleNextStep = () => {
         if (!isStepValid(form.state.values, step)) return;
@@ -439,8 +421,9 @@ export function CreateServiceFormDialog({
                                             Create Service
                                         </Dialog.Title>
                                         <Dialog.Description className="text-muted-foreground text-sm">
-                                            Configure service details, required documents, and pricing
-                                            in three steps.
+                                            {showPrice
+                                                ? "Configure service details, documents, and pricing."
+                                                : "Configure service details and documents. Pricing is agreed by quotation."}
                                         </Dialog.Description>
                                     </div>
                                 </div>
@@ -456,10 +439,12 @@ export function CreateServiceFormDialog({
                             <Stepper
                                 value={step}
                                 onValueChange={(nextStep) => {
-                                    if (nextStep <= step || isStepValid(form.state.values, step)) {
-                                        setSubmitError(null);
-                                        setStep(nextStep);
+                                    if (nextStep < 1 || nextStep > steps.length) return;
+                                    for (let i = step; i < nextStep; i++) {
+                                        if (!isStepValid(form.state.values, i)) return;
                                     }
+                                    setSubmitError(null);
+                                    setStep(nextStep);
                                 }}
                                 indicators={{
                                     completed: <CheckIcon className="size-3.5" />,
@@ -499,6 +484,7 @@ export function CreateServiceFormDialog({
                                 onSubmit={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
+                                    if (step !== steps.length) return;
                                     setSubmitError(null);
                                     void form.handleSubmit();
                                 }}
@@ -548,6 +534,39 @@ export function CreateServiceFormDialog({
                                                         </Field>
                                                     );
                                                 }}
+                                            />
+
+                                            <form.Field
+                                                name="service.type"
+                                                children={(field) => (
+                                                    <Field>
+                                                        <FieldLabel htmlFor={field.name}>Pricing Type</FieldLabel>
+                                                        <Select
+                                                            value={field.state.value}
+                                                            onValueChange={(type) => {
+                                                                if (type !== "FLAT" && type !== "QUANTITY" && type !== "QUOTATION") return;
+                                                                field.handleChange(type);
+                                                                if (!requiresPrice(type)) {
+                                                                    form.setFieldValue("price", undefined);
+                                                                } else if (!form.getFieldValue("price")) {
+                                                                    form.setFieldValue("price", defaultValues.price);
+                                                                }
+                                                                setSubmitError(null);
+                                                            }}
+                                                        >
+                                                            <SelectTrigger id={field.name} className="h-10">
+                                                                <SelectValue placeholder="Select pricing type" />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                <SelectGroup>
+                                                                    <SelectItem value="FLAT">Flat</SelectItem>
+                                                                    <SelectItem value="QUANTITY">Quantity</SelectItem>
+                                                                    <SelectItem value="QUOTATION">Quotation</SelectItem>
+                                                                </SelectGroup>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </Field>
+                                                )}
                                             />
 
                                             <form.Field
@@ -1003,7 +1022,7 @@ export function CreateServiceFormDialog({
                                     </div>
                                 )}
 
-                                {step === 3 && (
+                                {showPrice && step === 3 && (
                                     <div className="space-y-5">
                                         <FieldGroup className="space-y-5">
                                             <div className="grid gap-4 sm:grid-cols-2">
@@ -1017,7 +1036,7 @@ export function CreateServiceFormDialog({
                                                         return (
                                                             <Field data-invalid={isInvalid}>
                                                                 <FieldLabel htmlFor={field.name}>
-                                                                    Base Amount
+                                                                    {serviceType === "QUANTITY" ? "Amount per Unit" : "Base Amount"}
                                                                 </FieldLabel>
                                                                 <InputGroup className="h-10">
                                                                     <InputGroupAddon align="inline-start">
@@ -1198,10 +1217,10 @@ export function CreateServiceFormDialog({
                                             <form.Subscribe
                                                 selector={(state) =>
                                                     [
-                                                        state.values.price.amount,
-                                                        state.values.price.commType,
-                                                        state.values.price.commValue,
-                                                        state.values.price.gst,
+                                                        state.values.price?.amount ?? 0,
+                                                        state.values.price?.commType ?? "FIXED",
+                                                        state.values.price?.commValue ?? 0,
+                                                        state.values.price?.gst ?? 0,
                                                     ] as const
                                                 }
                                                 children={([amount, commType, commValue, gst]) => {
@@ -1253,7 +1272,7 @@ export function CreateServiceFormDialog({
                                                             <div className="border-border/60 bg-muted/20 space-y-1.5 rounded-lg border p-3 text-xs">
                                                                 <div className="flex items-center justify-between">
                                                                     <span className="text-muted-foreground">
-                                                                        Base Amount
+                                                                        {serviceType === "QUANTITY" ? "Amount per Unit" : "Base Amount"}
                                                                     </span>
                                                                     <span className="font-medium tabular-nums">
                                                                         ₹{amount.toFixed(2)}
@@ -1305,13 +1324,13 @@ export function CreateServiceFormDialog({
                                                 }}
                                             />
 
-                                            {submitError && (
-                                                <p className="text-destructive text-xs font-medium">
-                                                    {submitError}
-                                                </p>
-                                            )}
                                         </FieldGroup>
                                     </div>
+                                )}
+                                {submitError && (
+                                    <p role="alert" className="mt-3 text-destructive text-xs font-medium">
+                                        {submitError}
+                                    </p>
                                 )}
                             </form>
                         </CardContent>
@@ -1368,12 +1387,15 @@ export function CreateServiceFormDialog({
                                     />
                                 ) : (
                                     <form.Subscribe
-                                        selector={(state) => [state.isSubmitting] as const}
-                                        children={([isSubmitting]) => (
+                                        selector={(state) => [
+                                            state.isSubmitting,
+                                            serviceSubmissionSchema.safeParse(state.values).success,
+                                        ] as const}
+                                        children={([isSubmitting, isValid]) => (
                                             <Button
                                                 type="button"
                                                 disabled={
-                                                    isSubmitting || createServiceMutation.isPending
+                                                    !isValid || isSubmitting || createServiceMutation.isPending
                                                 }
                                                 onClick={() => {
                                                     setSubmitError(null);

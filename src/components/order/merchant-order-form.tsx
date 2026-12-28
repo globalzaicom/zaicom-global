@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -59,8 +59,10 @@ import { useTRPC } from "@/trpc/client";
 import { RazorpayResponse } from "@/components/providers/razorpay-provider";
 import { UserCombobox } from "@/components/combobox/user-combobox";
 import { useRouter } from "next/navigation";
+import { ServiceType } from "@/generated/prisma/enums";
 
 interface MerchantOrderFormProps {
+  type: ServiceType;
   serviceId: string;
 }
 
@@ -138,9 +140,9 @@ function formatFileSize(bytes?: number | null): string | null {
 }
 
 /**
-- Normalizes `@/components/file-upload` `onSuccess` item into `createDocumentSchema`.
-- Handles wrapped (`item.result.data`), semi-wrapped (`item.data` / `item.result`),
-- and flat (`item.key`) response shapes.
+ * Normalizes `@/components/file-upload` `onSuccess` item into `createDocumentSchema`.
+ * Handles wrapped (`item.result.data`), semi-wrapped (`item.data` / `item.result`),
+ * and flat (`item.key`) response shapes.
  */
 function normalizeUploadedDocument(
   reqDoc: RequiredDocumentItem,
@@ -236,7 +238,10 @@ function getStepSchema(stepNumber: number) {
     case 1:
       return createOrderStepMerchantSchema.pick({ userId: true });
     case 2:
-      return createOrderStepMerchantSchema.pick({ checkout: true });
+      return createOrderStepMerchantSchema.pick({
+        checkout: true,
+        quantity: true,
+      });
     case 3:
       return createOrderStepMerchantSchema.pick({ documents: true });
     default:
@@ -244,11 +249,16 @@ function getStepSchema(stepNumber: number) {
   }
 }
 
-export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
+export function MerchantOrderForm({
+  type,
+  serviceId,
+}: MerchantOrderFormProps) {
   const router = useRouter();
   const trpc = useTRPC();
   const [step, setStep] = useState<number>(1);
   const [canSubmitForm, setCanSubmitForm] = useState(false);
+
+  const isQuantityService = type === "QUANTITY";
 
   const {
     data: requiredDocuments,
@@ -277,6 +287,7 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
   const defaultValues: CreateOrderStepMerchantSchema = {
     userId: "",
     serviceId,
+    quantity: 1,
     checkout: {
       fullName: "",
       email: "",
@@ -327,6 +338,7 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
       const payload: CreateOrderStepMerchantSchema = {
         ...value,
         serviceId,
+        quantity: isQuantityService ? value.quantity : 1,
       };
 
       try {
@@ -366,6 +378,7 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
             });
             form.reset();
             form.setFieldValue("serviceId", serviceId);
+            form.setFieldValue("quantity", 1);
             router.push(`/orders/${order.order.orderNumber}`);
           },
         });
@@ -384,10 +397,13 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
     },
   });
 
-  // Keep `serviceId` synchronized if the prop changes
+  // Keep `serviceId` and default `quantity` synchronized if props change
   useEffect(() => {
     form.setFieldValue("serviceId", serviceId);
-  }, [form, serviceId]);
+    if (!isQuantityService) {
+      form.setFieldValue("quantity", 1);
+    }
+  }, [form, serviceId, isQuantityService]);
 
   const isStepValid = (
     values: CreateOrderStepMerchantSchema,
@@ -426,6 +442,7 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
   const handleReset = () => {
     form.reset();
     form.setFieldValue("serviceId", serviceId);
+    form.setFieldValue("quantity", 1);
     setCanSubmitForm(false);
     setStep(1);
   };
@@ -469,57 +486,6 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
       currentDocs.filter((d) => d.name !== docName)
     );
   };
-
-  const priceBreakdown = useMemo(() => {
-    if (!currentPrice) return null;
-
-    const baseAmount = Number(currentPrice.amount) || 0;
-    const rawCommValue = Number(currentPrice.commValue) || 0;
-    const rawGstRate = Math.min(
-      100,
-      Math.max(0, Number(currentPrice.gstRate ?? 0))
-    );
-
-    const isPercentage =
-      String(currentPrice.commType).toUpperCase() === "PERCENTAGE";
-
-    const commissionRupees = isPercentage
-      ? (baseAmount * rawCommValue) / 100
-      : rawCommValue;
-
-    // Final price breakdown: Base + Commission only (GST excluded)
-    const finalPriceRupees = baseAmount + commissionRupees;
-
-    // Merchant pays: Base + GST%
-    const baseGstRupees = (baseAmount * rawGstRate) / 100;
-    const baseWithGstRupees = baseAmount + baseGstRupees;
-
-    // Customer gives you: Final Price + GST%
-    const finalGstRupees = (finalPriceRupees * rawGstRate) / 100;
-    const customerGivesYouRupees = finalPriceRupees + finalGstRupees;
-
-    const gstRateLabel = `${
-      Number.isInteger(rawGstRate)
-        ? rawGstRate
-        : Number(rawGstRate.toFixed(2))
-    }%`;
-
-    const commissionLabel = isPercentage
-      ? `Commission (${rawCommValue}%)`
-      : `Commission (₹${formatINR(rawCommValue)} Fixed)`;
-
-    return {
-      baseAmount: formatINR(baseAmount),
-      baseGstAmount: formatINR(baseGstRupees),
-      baseWithGst: formatINR(baseWithGstRupees),
-      commissionAmount: formatINR(commissionRupees),
-      commissionLabel,
-      finalPrice: formatINR(finalPriceRupees),
-      finalGstAmount: formatINR(finalGstRupees),
-      customerGivesYou: formatINR(customerGivesYouRupees),
-      gstRateLabel,
-    };
-  }, [currentPrice]);
 
   return (
     <Card className="w-full max-w-2xl overflow-hidden border-border/60 shadow-sm">
@@ -640,6 +606,46 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
           {step === 2 && (
             <div className="space-y-5">
               <FieldGroup className="space-y-5">
+                {isQuantityService && (
+                  <form.Field
+                    name="quantity"
+                    children={(field) => {
+                      const isInvalid =
+                        (field.state.meta.isTouched ||
+                          field.state.meta.isDirty) &&
+                        !field.state.meta.isValid;
+                      return (
+                        <Field data-invalid={isInvalid} className="max-w-48">
+                          <FieldLabel htmlFor={field.name}>Quantity</FieldLabel>
+                          <Input
+                            id={field.name}
+                            name={field.name}
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            onChange={(e) => {
+                              const next = Number.parseInt(e.target.value, 10);
+                              field.handleChange(
+                                Number.isNaN(next) ? 1 : Math.max(1, next)
+                              );
+                            }}
+                            aria-invalid={isInvalid}
+                            className="h-10 tabular-nums"
+                          />
+                          <FieldDescription>
+                            Enter the number of units to order.
+                          </FieldDescription>
+                          {isInvalid && (
+                            <FieldError errors={field.state.meta.errors} />
+                          )}
+                        </Field>
+                      );
+                    }}
+                  />
+                )}
+
                 <div className="grid gap-4 sm:grid-cols-2">
                   <form.Field
                     name="checkout.fullName"
@@ -1174,87 +1180,144 @@ export function MerchantOrderForm({ serviceId }: MerchantOrderFormProps) {
       <Separator />
 
       <CardFooter className="flex flex-col gap-4 bg-muted/20 py-4">
-        {/* Price Breakdown */}
-        <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-          {isLoadingPrice ? (
-            <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" />
-              Loading pricing breakdown...
-            </div>
-          ) : priceBreakdown ? (
-            <div className="divide-y divide-border">
-              {/* Top Row: Merchant Cost vs. Customer Collection */}
-              <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                <div className="flex items-center justify-between gap-3 bg-muted/30 px-4 py-3">
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-[11px] font-semibold tracking-wide text-foreground uppercase">
-                      You Pay (Base + GST {priceBreakdown.gstRateLabel})
-                    </p>
-                    <p className="truncate text-[11px] text-muted-foreground tabular-nums">
-                      ₹{priceBreakdown.baseAmount} + ₹{priceBreakdown.baseGstAmount} GST
-                    </p>
+        {/* Price Breakdown (Scaled by Quantity) */}
+        <form.Subscribe
+          selector={(state) => state.values.quantity}
+          children={(quantity) => {
+            const effectiveQuantity = isQuantityService
+              ? Math.max(1, Number(quantity) || 1)
+              : 1;
+
+            const baseAmount = currentPrice
+              ? (Number(currentPrice.amount) || 0) * effectiveQuantity
+              : null;
+            const rawCommValue = currentPrice
+              ? Number(currentPrice.commValue) || 0
+              : 0;
+            const rawGstRate = currentPrice
+              ? Math.min(100, Math.max(0, Number(currentPrice.gstRate ?? 0)))
+              : 0;
+
+            const isPercentage = currentPrice
+              ? String(currentPrice.commType).toUpperCase() === "PERCENTAGE"
+              : false;
+
+            const commissionRupees =
+              baseAmount !== null
+                ? isPercentage
+                  ? (baseAmount * rawCommValue) / 100
+                  : rawCommValue * effectiveQuantity
+                : 0;
+
+            const finalPriceRupees =
+              baseAmount !== null ? baseAmount + commissionRupees : 0;
+
+            const baseGstRupees =
+              baseAmount !== null ? (baseAmount * rawGstRate) / 100 : 0;
+            const baseWithGstRupees =
+              baseAmount !== null ? baseAmount + baseGstRupees : 0;
+
+            const finalGstRupees = (finalPriceRupees * rawGstRate) / 100;
+            const customerGivesYouRupees = finalPriceRupees + finalGstRupees;
+
+            const gstRateLabel = `${
+              Number.isInteger(rawGstRate)
+                ? rawGstRate
+                : Number(rawGstRate.toFixed(2))
+            }%`;
+
+            const commissionLabel = isPercentage
+              ? `Commission (${rawCommValue}%)`
+              : `Commission (₹${formatINR(rawCommValue)} Fixed)`;
+
+            return (
+              <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+                {isLoadingPrice ? (
+                  <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
+                    Loading pricing breakdown...
                   </div>
-                  <span className="inline-flex shrink-0 items-center text-base font-bold text-foreground tabular-nums">
-                    <IndianRupee className="size-4" />
-                    {priceBreakdown.baseWithGst}
-                  </span>
-                </div>
+                ) : baseAmount !== null ? (
+                  <div className="divide-y divide-border">
+                    {/* Top Row: Merchant Cost vs. Customer Collection */}
+                    <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                      <div className="flex items-center justify-between gap-3 bg-muted/30 px-4 py-3">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-[11px] font-semibold tracking-wide text-foreground uppercase">
+                            You Pay (Base + GST {gstRateLabel})
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground tabular-nums">
+                            ₹{formatINR(baseAmount)} + ₹
+                            {formatINR(baseGstRupees)} GST
+                          </p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center text-base font-bold text-foreground tabular-nums">
+                          <IndianRupee className="size-4" />
+                          {formatINR(baseWithGstRupees)}
+                        </span>
+                      </div>
 
-                <div className="flex items-center justify-between gap-3 bg-primary/5 px-4 py-3">
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-[11px] font-semibold tracking-wide text-primary uppercase">
-                      Customer Gives You
-                    </p>
-                    <p className="truncate text-[11px] text-muted-foreground tabular-nums">
-                      Final ₹{priceBreakdown.finalPrice} + ₹{priceBreakdown.finalGstAmount} GST ({priceBreakdown.gstRateLabel})
-                    </p>
+                      <div className="flex items-center justify-between gap-3 bg-primary/5 px-4 py-3">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-[11px] font-semibold tracking-wide text-primary uppercase">
+                            Customer Gives You
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground tabular-nums">
+                            Final ₹{formatINR(finalPriceRupees)} + ₹
+                            {formatINR(finalGstRupees)} GST ({gstRateLabel})
+                          </p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center text-lg font-bold text-foreground tabular-nums">
+                          <IndianRupee className="size-4" />
+                          {formatINR(customerGivesYouRupees)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Bottom Row: Aligned Line-Item Math (Base + Commission = Final Price) */}
+                    <div className="grid grid-cols-3 divide-x divide-border px-1 py-2.5">
+                      <div className="flex flex-col items-start justify-center px-3">
+                        <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                          {isQuantityService
+                            ? `Base (${effectiveQuantity}×)`
+                            : "Base"}
+                        </span>
+                        <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-foreground tabular-nums sm:text-sm">
+                          <IndianRupee className="size-3.5" />
+                          {formatINR(baseAmount)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col items-center justify-center px-3 text-center">
+                        <span className="truncate text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                          {commissionLabel}
+                        </span>
+                        <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-foreground tabular-nums sm:text-sm">
+                          +<IndianRupee className="size-3.5" />
+                          {formatINR(commissionRupees)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col items-end justify-center px-3 text-right">
+                        <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                          Final Price
+                        </span>
+                        <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-primary tabular-nums sm:text-sm">
+                          =<IndianRupee className="size-3.5" />
+                          {formatINR(finalPriceRupees)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <span className="inline-flex shrink-0 items-center text-lg font-bold text-foreground tabular-nums">
-                    <IndianRupee className="size-4" />
-                    {priceBreakdown.customerGivesYou}
-                  </span>
-                </div>
+                ) : (
+                  <div className="py-6 text-center text-xs text-muted-foreground">
+                    Pricing unavailable for this service
+                  </div>
+                )}
               </div>
-
-              {/* Bottom Row: Aligned Line-Item Math (Base + Commission = Final Price) */}
-              <div className="grid grid-cols-3 divide-x divide-border px-1 py-2.5">
-                <div className="flex flex-col items-start justify-center px-3">
-                  <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-                    Base
-                  </span>
-                  <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-foreground tabular-nums sm:text-sm">
-                    <IndianRupee className="size-3.5" />
-                    {priceBreakdown.baseAmount}
-                  </span>
-                </div>
-
-                <div className="flex flex-col items-center justify-center px-3 text-center">
-                  <span className="truncate text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-                    {priceBreakdown.commissionLabel}
-                  </span>
-                  <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-foreground tabular-nums sm:text-sm">
-                    +<IndianRupee className="size-3.5" />
-                    {priceBreakdown.commissionAmount}
-                  </span>
-                </div>
-
-                <div className="flex flex-col items-end justify-center px-3 text-right">
-                  <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-                    Final Price
-                  </span>
-                  <span className="mt-0.5 inline-flex items-center text-xs font-semibold text-primary tabular-nums sm:text-sm">
-                    =<IndianRupee className="size-3.5" />
-                    {priceBreakdown.finalPrice}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="py-6 text-center text-xs text-muted-foreground">
-              Pricing unavailable for this service
-            </div>
-          )}
-        </div>
+            );
+          }}
+        />
 
         {/* Navigation & Submit */}
         <div className="flex w-full flex-wrap items-center justify-between gap-3">

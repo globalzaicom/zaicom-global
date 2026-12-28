@@ -42,6 +42,9 @@ model User {
   payments          Payment[]
   uploadedDocuments Document[]
   statusChanges     OrderStatusHistory[] @relation("StatusChangedBy")
+  callbackRequests  CallbackRequest[]    @relation("CallbackRequester")
+  assignedCallbacks CallbackRequest[]    @relation("CallbackAssignee")
+  createdOrders     Order[]              @relation("OrderCreator")
 
   @@unique([email])
   @@unique([username])
@@ -135,22 +138,30 @@ model Category {
   @@map("categories")
 }
 
+enum ServiceType {
+  FLAT
+  QUOTATION
+  QUANTITY
+}
+
 model Service {
-  id          String    @id @default(uuid())
+  id          String      @id @default(uuid())
   name        String
-  slug        String    @unique // used in URLs, e.g. "gst-registration"
+  slug        String      @unique // used in URLs, e.g. "gst-registration"
   description String?
   // false = hidden from the catalog but old orders keep working (retire instead of delete)
-  isActive    Boolean   @default(true)
+  isActive    Boolean     @default(true)
+  type        ServiceType @default(FLAT)
   categoryId  String?
   // SetNull: deleting a category must never delete services (and their orders)
-  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  category    Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
   prices               Price[]
   orders               Order[]
   documentRequirements DocumentRequirement[]
+  callbackRequests     CallbackRequest[]
 
   @@index([categoryId])
   @@index([isActive])
@@ -225,6 +236,8 @@ model Order {
   // Human-friendly number for customers and support. Show it as e.g. `ORD-${orderNumber}`.
   orderNumber Int    @unique @default(autoincrement())
 
+  quantity Int @default(1)
+
   userId     String
   // Restrict: a user with orders can't be hard-deleted (use `banned` / soft delete instead)
   user       User    @relation("UserOrders", fields: [userId], references: [id], onDelete: Restrict)
@@ -234,8 +247,8 @@ model Order {
   merchant   User?   @relation("MerchantOrders", fields: [merchantId], references: [id], onDelete: SetNull)
   serviceId  String
   service    Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  priceId    String
-  price      Price   @relation(fields: [priceId], references: [id], onDelete: Restrict)
+  priceId    String?
+  price      Price?  @relation(fields: [priceId], references: [id], onDelete: Restrict)
 
   // Money snapshot taken at order time. Stays correct even if prices change later.
   // amount = baseAmount + commissionAmount
@@ -248,14 +261,17 @@ model Order {
   // Full history lives in OrderStatusHistory. Update both inside ONE prisma.$transaction.
   status OrderState @default(PLACED)
 
+  createdById String
+  createdBy   User @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  payments   Payment[]
-  history    OrderStatusHistory[]
-  documents  OrderDocument[]
-  checkoutId String               @unique
-  checkout   CheckoutDetail       @relation(fields: [checkoutId], references: [id], onDelete: Restrict)
+  payments         Payment[]
+  history          OrderStatusHistory[]
+  documents        OrderDocument[]
+  checkoutId       String               @unique
+  checkout         CheckoutDetail       @relation(fields: [checkoutId], references: [id], onDelete: Restrict)
+  callbackRequests CallbackRequest[]
 
   @@index([userId, createdAt])
   @@index([merchantId, createdAt])
@@ -427,4 +443,65 @@ model Page {
   document  Json
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// A callback can be requested before sign-up or checkout.
+enum CallbackReason {
+  QUOTATION
+  MERCHANT_REGISTRATION
+  GENERAL_QUERY
+  ORDER_SUPPORT
+  OTHER
+}
+
+enum CallbackStatus {
+  PENDING
+  SCHEDULED
+  FOLLOW_UP
+  COMPLETED
+  CANCELLED
+  UNREACHABLE
+}
+
+model CallbackRequest {
+  id            String         @id @default(uuid())
+  requestNumber Int            @unique @default(autoincrement())
+  reason        CallbackReason
+  status        CallbackStatus @default(PENDING)
+
+  name         String
+  phone        String
+  email        String?
+  businessName String?
+  message      String?
+  preferredAt  DateTime?
+
+  requesterId String?
+  requester   User?    @relation("CallbackRequester", fields: [requesterId], references: [id], onDelete: SetNull)
+  // For quotations, select a service with type QUOTATION.
+  serviceId   String?
+  service     Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  // For order support, derive the service from the order.
+  orderId     String?
+  order       Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  // Staff-managed fields. Keep internal notes out of customer responses.
+  assignedToId  String?
+  assignedTo    User?     @relation("CallbackAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  internalNotes String?
+  nextCallAt    DateTime?
+  lastCalledAt  DateTime?
+  attemptCount  Int       @default(0)
+  closedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([reason, status, createdAt])
+  @@index([assignedToId, status, nextCallAt])
+  @@index([requesterId, createdAt])
+  @@index([phone, createdAt])
+  @@index([serviceId])
+  @@index([orderId])
+  @@map("callback_requests")
 }

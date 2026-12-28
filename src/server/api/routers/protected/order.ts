@@ -252,10 +252,9 @@ export const orderRouter = createTRPCRouter({
                 }
                 return await ctx.db.$transaction(async (db) => {
                     const orderService = new OrderService(db);
-                    if (role === 'merchant') {
-                        return await orderService.createExistingOrderPayment(input, ctx.session.user.id, ctx.session.user.id);
-                    }
-                    return await orderService.createExistingOrderPayment(input, ctx.session.user.id);
+
+                    return await orderService.createExistingOrderPayment({ orderId: input, creatorId: ctx.session.user.id, role: role });
+
                 })
             } catch (error) {
                 if (error instanceof TRPCError) {

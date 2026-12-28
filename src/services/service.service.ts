@@ -14,13 +14,14 @@ export class ServiceService {
                 name: data.name,
                 slug: data.slug,
                 description: data.description,
-                categoryId: data.categoryId
+                categoryId: data.categoryId,
+                type:data.type
             },
         });
     }
 
     async getServices(filter: FilterServiceSchema) {
-        const { search, cursor, limit, categoryId, slug,isActive } = filter;
+        const { search, cursor, limit, categoryId, slug,isActive,type } = filter;
         const limitPlusOne = limit ? limit + 1 : 10 + 1;
         const services = await this.db.service.findMany({
             where: {
@@ -43,6 +44,9 @@ export class ServiceService {
                 }),
                 ...(isActive&&{
                         isActive:isActive
+                }),
+                ...(type&&{
+                    type:type
                 })
 
             },

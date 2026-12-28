@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { UserOrderForm } from "@/components/order/user-order-form";
 import { MerchantOrderForm } from "@/components/order/merchant-order-form";
+import { AdminOrderForm } from "@/components/order/admin-order-form";
 import { HydrateClient, getQueryClient, trpc } from "@/trpc/server";
 import { auth } from "@/lib/auth";
-import { hasRole} from "@/lib/helpers/role";
+import { hasRole } from "@/lib/helpers/role";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Spinner } from "@/components/ui/spinner";
@@ -63,9 +64,17 @@ async function OrderFormLoader({
   const isMerchant = hasRole(rawSessionRole, "merchant"); // true
   const isUser = hasRole(rawSessionRole, "user");
   const role = isAdmin ? "admin" : isMerchant ? "merchant" : isUser ? "user" : undefined
-  if (role === "admin" || role === "merchant") {
-    return <MerchantOrderForm serviceId={service.id} />
+  if (role === "admin") {
+    return <AdminOrderForm serviceId={service.id} type={service.type} />
   }
+  if (service.type === "QUOTATION") {
+    redirect("/callbacks/add")
+  }
+  if (role === "merchant") {
+    return <MerchantOrderForm serviceId={service.id} type={service.type} />
+  }
+  else {
 
-  return <UserOrderForm serviceId={service.id} />;
+    return <UserOrderForm serviceId={service.id} type={service.type} />;
+  }
 }

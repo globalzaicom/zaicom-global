@@ -3,6 +3,7 @@ import { createOrderStepSchema } from "@/lib/types/order";
 import { OrderService } from "@/services/order.service";
 import { auth } from "@/lib/auth";
 import { inferRouterOutputs, TRPCError } from "@trpc/server";
+import { hasRole } from "@/lib/helpers/role";
 
 export const orderRouter = createTRPCRouter({
     createOrder: userProcedure
@@ -24,10 +25,21 @@ export const orderRouter = createTRPCRouter({
                         message: "You do not have permission to create a order."
                     });
                 }
+                const rawSessionRole = ctx.session.user.role;
+                const isAdmin = hasRole(rawSessionRole, "admin"); // true
+                const isMerchant = hasRole(rawSessionRole, "merchant"); // true
+                const isUser = hasRole(rawSessionRole, "user");
+                const role = isAdmin ? "admin" : isMerchant ? "merchant" : isUser ? "user" : undefined
+                if (!role) {
+                    throw new TRPCError({
+                        code: "NOT_FOUND",
+                        message: "Role not found"
+                    })
+                }
 
-                return await ctx.db.$transaction(async (db)=>{
+                return await ctx.db.$transaction(async (db) => {
                     const orderService = new OrderService(db);
-                    return await orderService.createOrder({...input,userId:ctx.session.user.id});
+                    return await orderService.createOrder({ ...input,userId:ctx.session.user.id, creatorId: ctx.session.user.id, role: role });
                 })
             } catch (error) {
                 if (error instanceof TRPCError) {

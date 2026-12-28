@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import slugify from "slugify";
 import {
@@ -69,20 +69,20 @@ import {
   createDocumentRequirementSchema,
   type AllowedMimeTypeSchema,
 } from "@/lib/types/document";
-import { createPriceSchema } from "@/lib/types/price";
+import { requiresPrice, serviceSubmissionSchema } from "@/lib/types/service-pricing";
 import { useTRPC } from "@/trpc/client";
 
 interface CreateServiceFormProps {
   categoryId?: string;
 }
 
-const steps = [
+const allSteps = [
   {
     title: "Create Service",
     icon: <Toolbox className="size-4" />,
   },
   {
-    title: "Documents Requirements",
+    title: "Document Requirements",
     icon: <Files className="size-4" />,
   },
   {
@@ -150,24 +150,20 @@ function computePayableTotal(finalPrice: number, gstRate: number): number {
   return Number((finalPrice + computeGstAmount(finalPrice, gstRate)).toFixed(2));
 }
 
-function getStepSchema(stepNumber: number) {
-  switch (stepNumber) {
-    case 1:
-      return createServiceStepSchema.pick({ service: true });
-    case 2:
-      return createServiceStepSchema.pick({ documents: true });
-    case 3:
-      return createServiceStepSchema.pick({ price: true });
-    default:
-      return createServiceStepSchema;
-  }
+const serviceStep = createServiceStepSchema.pick({ service: true });
+const documentsStep = createServiceStepSchema.pick({ documents: true });
+
+function isStepValid(values: CreateServiceStepSchema, step: number) {
+  if (step === 1) return serviceStep.safeParse(values).success;
+  if (step === 2) return documentsStep.safeParse(values).success;
+  return serviceSubmissionSchema.safeParse(values).success;
 }
 
 export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
   const trpc = useTRPC();
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
   const [step, setStep] = useState<number>(1);
-  const [canSubmitForm, setCanSubmitForm] = useState(false);
+
 
   // New document requirement draft state for Step 2
   const [docName, setDocName] = useState("");
@@ -183,6 +179,7 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
 
   const defaultValues: CreateServiceStepSchema = {
     service: {
+      type: "FLAT",
       name: "",
       slug: "",
       description: "",
@@ -199,7 +196,6 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
     },
   };
 
-  // Replace with your actual tRPC procedure if named differently
   const createServiceMutation = useMutation(
     trpc.admin.service.createService.mutationOptions()
   );
@@ -207,34 +203,22 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
   const form = useForm({
     defaultValues,
     validators: {
-      onChange: createServiceStepSchema,
-      onSubmit: createServiceStepSchema,
+      onChange: serviceSubmissionSchema,
+      onSubmit: serviceSubmissionSchema,
     },
     onSubmit: async ({ value }) => {
-      if (!canSubmitForm || step !== steps.length) {
-        return;
-      }
+      if (step !== (requiresPrice(value.service.type) ? 3 : 2)) return;
 
-      if (!createServiceStepSchema.safeParse(value).success) {
-        return;
-      }
-
-      setCanSubmitForm(false);
-
-      const normalizedPrice = {
-        ...value.price,
-        gst: Number.isFinite(value.price.gst) ? Math.max(0, value.price.gst) : 0,
-        finalPrice: computeFinalPrice(
-          value.price.amount,
-          value.price.commType,
-          value.price.commValue
-        ),
-      };
-
-      const payload: CreateServiceStepSchema = {
+      const { price } = value;
+      const payload = serviceSubmissionSchema.parse({
         ...value,
-        price: createPriceSchema.parse(normalizedPrice),
-      };
+        price: requiresPrice(value.service.type) && price
+          ? {
+            ...price,
+            finalPrice: computeFinalPrice(price.amount, price.commType, price.commValue),
+          }
+          : undefined,
+      });
 
       await toast.promise(createServiceMutation.mutateAsync(payload), {
         loading: "Creating service...",
@@ -243,10 +227,20 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
       });
 
       form.reset();
+      resetDocDraft();
       setIsSlugManuallyEdited(false);
       setStep(1);
     },
   });
+
+  const serviceType = useSelector(
+    form.store,
+    (state) => state.values.service.type
+  );
+
+  const showPrice = requiresPrice(serviceType);
+
+  const steps = showPrice ? allSteps : allSteps.slice(0, 2);
 
   const resetDocDraft = () => {
     setDocName("");
@@ -262,7 +256,6 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
     form.reset();
     setIsSlugManuallyEdited(false);
     resetDocDraft();
-    setCanSubmitForm(false);
     setStep(1);
   };
 
@@ -303,6 +296,7 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
     nextCommValue?: number
   ) => {
     const currentPrice = form.getFieldValue("price");
+    if (!currentPrice) return;
     const amount = nextAmount ?? currentPrice.amount;
     const commType = nextCommType ?? currentPrice.commType;
     const commValue = nextCommValue ?? currentPrice.commValue;
@@ -312,21 +306,15 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
     );
   };
 
-  const isStepValid = (values: CreateServiceStepSchema, stepNumber: number) => {
-    return getStepSchema(stepNumber).safeParse(values).success;
-  };
-
   const handleNextStep = () => {
     const currentValues = form.state.values;
     if (!isStepValid(currentValues, step)) {
       return;
     }
-    setCanSubmitForm(false);
     setStep((prev) => Math.min(steps.length, prev + 1));
   };
 
   const handlePreviousStep = () => {
-    setCanSubmitForm(false);
     setStep((prev) => Math.max(1, prev - 1));
   };
 
@@ -342,8 +330,9 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
               Create Service
             </CardTitle>
             <CardDescription className="text-sm">
-              Configure service details, required documents, and pricing in three
-              steps.
+              {showPrice
+                ? "Configure service details, document requirements, and pricing."
+                : "Configure service details and documents. Pricing is agreed by quotation."}
             </CardDescription>
           </div>
         </div>
@@ -351,10 +340,11 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
         <Stepper
           value={step}
           onValueChange={(nextStep) => {
-            if (nextStep <= step || isStepValid(form.state.values, step)) {
-              setCanSubmitForm(false);
-              setStep(nextStep);
+            if (nextStep < 1 || nextStep > steps.length) return;
+            for (let i = step; i < nextStep; i++) {
+              if (!isStepValid(form.state.values, i)) return;
             }
+            setStep(nextStep);
           }}
           indicators={{
             completed: <CheckIcon className="size-3.5" />,
@@ -392,18 +382,45 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
           onSubmit={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (!canSubmitForm || step !== steps.length) {
-              return;
-            }
-            if (createServiceStepSchema.safeParse(form.state.values).success) {
-              void form.handleSubmit();
-            }
+            if (step === steps.length) void form.handleSubmit();
           }}
         >
           {/* Step 1: Service Details */}
           {step === 1 && (
             <div className="space-y-5">
               <FieldGroup className="space-y-5">
+                <form.Field
+                  name="service.type"
+                  children={(field) => (
+                    <Field>
+                      <FieldLabel htmlFor={field.name}>Pricing Type</FieldLabel>
+                      <Select
+                        value={field.state.value}
+                        onValueChange={(type) => {
+                          if (type !== "FLAT" && type !== "QUANTITY" && type !== "QUOTATION") return;
+                          field.handleChange(type);
+                          if (!requiresPrice(type)) {
+                            form.setFieldValue("price", undefined);
+                          } else if (!form.getFieldValue("price")) {
+                            form.setFieldValue("price", defaultValues.price);
+                          }
+                        }}
+                      >
+                        <SelectTrigger id={field.name} className="h-10">
+                          <SelectValue placeholder="Select pricing type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="FLAT">Flat</SelectItem>
+                            <SelectItem value="QUANTITY">Quantity</SelectItem>
+                            <SelectItem value="QUOTATION">Quotation</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  )}
+                />
+
                 <form.Field
                   name="service.name"
                   children={(field) => {
@@ -545,11 +562,10 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                               Shown on service listings and detail pages
                             </span>
                             <InputGroupText
-                              className={`text-xs tabular-nums ${
-                                charCount >= maxChars
+                              className={`text-xs tabular-nums ${charCount >= maxChars
                                   ? "font-medium text-destructive"
                                   : "text-muted-foreground"
-                              }`}
+                                }`}
                             >
                               {charCount}/{maxChars}
                             </InputGroupText>
@@ -699,11 +715,10 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                         Description (Optional)
                       </FieldLabel>
                       <span
-                        className={`text-xs tabular-nums ${
-                          docDescription.length >= MAX_DOC_DESCRIPTION_CHARS
+                        className={`text-xs tabular-nums ${docDescription.length >= MAX_DOC_DESCRIPTION_CHARS
                             ? "font-medium text-destructive"
                             : "text-muted-foreground"
-                        }`}
+                          }`}
                       >
                         {docDescription.length}/{MAX_DOC_DESCRIPTION_CHARS}
                       </span>
@@ -790,11 +805,10 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                                     Max {formatMaxSize(doc.maxSizeBytes)}
                                   </span>
                                   <span
-                                    className={`rounded px-2 py-0.5 text-xs font-medium ${
-                                      doc.required
+                                    className={`rounded px-2 py-0.5 text-xs font-medium ${doc.required
                                         ? "bg-primary/10 text-primary"
                                         : "bg-muted text-muted-foreground"
-                                    }`}
+                                      }`}
                                   >
                                     {doc.required ? "Required" : "Optional"}
                                   </span>
@@ -832,7 +846,7 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
           )}
 
           {/* Step 3: Pricing */}
-          {step === 3 && (
+          {showPrice && step === 3 && (
             <div className="space-y-5">
               <FieldGroup className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -845,7 +859,7 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                       return (
                         <Field data-invalid={isInvalid}>
                           <FieldLabel htmlFor={field.name}>
-                            Base Amount
+                            {serviceType === "QUANTITY" ? "Amount per Unit" : "Base Amount"}
                           </FieldLabel>
                           <InputGroup className="h-10">
                             <InputGroupAddon align="inline-start">
@@ -1005,10 +1019,10 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                 <form.Subscribe
                   selector={(state) =>
                     [
-                      state.values.price.amount,
-                      state.values.price.commType,
-                      state.values.price.commValue,
-                      state.values.price.gst,
+                      state.values.price?.amount ?? 0,
+                      state.values.price?.commType ?? "FIXED",
+                      state.values.price?.commValue ?? 0,
+                      state.values.price?.gst ?? 0,
                     ] as const
                   }
                   children={([amount, commType, commValue, gst]) => {
@@ -1132,7 +1146,7 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
             <form.Subscribe
               selector={(state) =>
                 [
-                  createServiceStepSchema.safeParse(state.values).success,
+                  serviceSubmissionSchema.safeParse(state.values).success,
                   state.isSubmitting,
                 ] as const
               }
@@ -1141,8 +1155,6 @@ export function CreateServiceForm({ categoryId }: CreateServiceFormProps) {
                   type="submit"
                   form="create-service-form"
                   disabled={!isFormValid || isSubmitting}
-                  onPointerDown={() => setCanSubmitForm(true)}
-                  onClick={() => setCanSubmitForm(true)}
                   className="min-w-36 gap-2"
                 >
                   {isSubmitting ? (

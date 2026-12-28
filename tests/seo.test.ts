@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pageMetadata, readPageSeo } from "../src/lib/seo";
+import { pageMetadata, readPageSeo } from "@/lib/seo";
 
 test("directory pages use their own canonical and sharing URL", () => {
   const path = "/categories/tax-and-compliance/services";

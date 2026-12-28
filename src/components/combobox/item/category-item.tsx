@@ -33,9 +33,9 @@ export function CategoryItem({
             value={id}
             className={cn(
                 "group relative cursor-pointer rounded-lg outline-none select-none",
-                "data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
-                "data-[selected]:font-medium",
-                "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+                "data-highlighted:bg-accent data-highlighted:text-accent-foreground",
+                "data-selected:font-medium",
+                "data-disabled:pointer-events-none data-disabled:opacity-50",
                 className
             )}
         >
@@ -46,7 +46,7 @@ export function CategoryItem({
             >
                 <ItemMedia
                     variant="icon"
-                    className="bg-primary/10 text-primary group-data-[highlighted]:bg-primary group-data-[highlighted]:text-primary-foreground mt-0.5 transition-colors"
+                    className="bg-primary/10 text-primary group-data-highlighted:bg-primary group-data-highlighted:text-primary-foreground mt-0.5 transition-colors"
                 >
                     <FolderOpen className="h-3.5 w-3.5" />
                 </ItemMedia>
@@ -54,20 +54,20 @@ export function CategoryItem({
                 <ItemContent className="min-w-0 flex-1 gap-0.5">
                     <div className="flex items-center gap-2">
                         <ItemTitle className="truncate">{name}</ItemTitle>
-                        <span className="text-muted-foreground group-data-[highlighted]:text-accent-foreground/75 shrink-0 font-mono text-[11px]">
+                        <span className="text-muted-foreground group-data-highlighted:text-accent-foreground/75 shrink-0 font-mono text-[11px]">
                             /{slug}
                         </span>
                     </div>
 
                     {description ? (
-                        <ItemDescription className="group-data-[highlighted]:text-accent-foreground/85 line-clamp-2 text-xs">
+                        <ItemDescription className="group-data-highlighted:text-accent-foreground/85 line-clamp-2 text-xs">
                             {description}
                         </ItemDescription>
                     ) : null}
                 </ItemContent>
 
                 <ItemActions className="mt-1">
-                    <Combobox.ItemIndicator className="text-primary group-data-[highlighted]:text-accent-foreground flex h-4 w-4 items-center justify-center">
+                    <Combobox.ItemIndicator className="text-primary group-data-highlighted:text-accent-foreground flex h-4 w-4 items-center justify-center">
                         <Check className="h-3.5 w-3.5" />
                     </Combobox.ItemIndicator>
                 </ItemActions>
