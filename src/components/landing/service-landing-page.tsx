@@ -8,8 +8,7 @@ import { Brand, phone } from "@/components/landing/brand";
 import {
   ArrowRight,
   ArrowUpRight,
-  Check,
-  FileCheck2,
+  ArrowDown,
   Phone,
   Receipt,
   FileText,
@@ -18,7 +17,7 @@ import {
   FolderOpen,
   Files,
   FileImage,
-  ClipboardCheck,
+  ListChecks,
   HardDrive,
 } from "lucide-react";
 
@@ -66,7 +65,7 @@ export default ServiceLandingPage;
 
 function ServiceContent({
   slug,
-  imageSrc = "/images/hero-consultant.png",
+  imageSrc = "",
   process,
   role = "user",
 }: ServiceLandingPageProps) {
@@ -153,10 +152,15 @@ function ServiceContent({
     <main className="bg-background text-foreground [overflow-wrap:anywhere]">
       <ComplianceHero
         service={service}
+        showProcess={!process?.steps?.every((step) => !step?.title?.trim())}
         imageSrc={imageSrc}
         orderHref={orderHref}
       />
-      <ComplianceCheckList key={service.id} serviceId={service.id} />
+      <ComplianceCheckList
+        columns={3}
+        key={service.id}
+        serviceId={service.id}
+      />
       <div id="process" className="scroll-mt-20 bg-[#f4f9f6] dark:bg-[#0b241f]">
         <ComplianceProcessSteps
           ctaLabel="View pricing"
@@ -178,88 +182,204 @@ function ServiceContent({
 function ComplianceHero({
   service,
   imageSrc,
+  showProcess,
   orderHref,
 }: {
   service: ServiceBySlugPayload;
   imageSrc: string;
+  showProcess: boolean;
   orderHref: string;
 }) {
-  const withImage = Boolean(imageSrc.trim());
   return (
-    <section className="overflow-hidden bg-[#f4f9f6] text-[#102f29] dark:bg-[#0b241f] dark:text-white">
+    <section className="relative isolate overflow-hidden bg-[#073d34] text-white">
       <div
-        className={cn(
-          "mx-auto grid max-w-7xl items-center gap-8 px-4 pt-12 sm:px-6 md:pt-0 lg:px-8",
-          withImage ? "md:grid-cols-2" : "pb-12 md:pb-0",
-        )}
-      >
-        <div className="relative z-10 min-w-0 md:py-16 lg:py-20">
-          <p className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.16em] text-emerald-800 dark:text-emerald-300">
-            <span className="h-0.5 w-8 bg-current" />
-            Zaicom Global
-          </p>
-          <h1 className="mt-5 text-balance text-[clamp(2.4rem,4.6vw,4.2rem)] font-semibold leading-[1.06] tracking-[-0.055em]">
+        aria-hidden
+        className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_78%_65%,#146450,transparent_55%)]"
+      />
+      <div className="mx-auto grid max-w-7xl items-center gap-5 px-5 pt-10 sm:px-6 md:grid-cols-[1.25fr_1fr] md:py-14 lg:px-8 lg:py-16">
+        <div className="min-w-0">
+          <Link
+            href="/services"
+            className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[.17em] text-[#b4ecd3] hover:text-white"
+          >
+            <span className="h-px w-8 bg-[#f4c671]" /> Zaicom Global services
+          </Link>
+          <h1 className="mt-5 max-w-2xl text-balance font-serif text-[clamp(2.65rem,5.5vw,5.1rem)] leading-[1.03] tracking-[-.045em]">
             {service.name}
           </h1>
           {service.description && (
-            <p className="mt-5 max-w-xl whitespace-pre-line text-lg leading-8 opacity-80">
+            <p className="mt-5 max-w-xl whitespace-pre-line text-base leading-7 text-[#d0e6de] lg:text-lg lg:leading-8">
               {service.description}
             </p>
           )}
           {!service.isActive && (
-            <p className="mt-5 font-semibold">
+            <p className="mt-6 text-amber-200">
               Applications are currently closed.
             </p>
           )}
-          <div className="mt-8 flex flex-wrap gap-3 text-sm font-semibold">
+          <div className="mt-8 flex flex-wrap items-center gap-3 text-sm font-semibold">
             {service.isActive && (
               <Link
                 href={orderHref}
-                className="inline-flex min-h-12 items-center gap-3 rounded-lg bg-[#007a55] px-5 text-white hover:bg-emerald-900"
+                className="inline-flex min-h-12 items-center justify-center gap-4 rounded-full bg-[#cdf6b5] px-6 text-[#083c31] transition-colors hover:bg-white max-sm:grow"
               >
                 Start application <ArrowRight size={17} aria-hidden />
               </Link>
             )}
             <a
-              href="#documents"
-              className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-emerald-900/20 bg-white px-5 text-emerald-950 hover:border-emerald-700"
+              href="#pricing"
+              className="inline-flex min-h-12 items-center justify-center gap-3 rounded-full border border-white/35 px-5 transition-colors hover:bg-white/10 max-sm:grow"
             >
-              View documents
+              View pricing <ArrowDown size={16} aria-hidden />
             </a>
           </div>
+          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm text-emerald-50">
+            <a
+              href="#documents"
+              className="inline-flex items-center gap-2 hover:underline"
+            >
+              <ListChecks size={17} aria-hidden />
+              View documents
+            </a>
+            {showProcess && (
+              <a
+                href="#process"
+                className="inline-flex items-center gap-2 hover:underline"
+              >
+                How it works <ArrowDown size={14} aria-hidden />
+              </a>
+            )}
+          </div>
         </div>
-        {withImage && (
-          <div className="relative isolate mx-auto aspect-[1.32] w-full max-w-[540px] self-end md:aspect-[1.04]">
-            <div
-              aria-hidden
-              className="absolute inset-x-[4%] bottom-0 aspect-square translate-y-[26%] md:translate-y-[13%] rounded-full bg-[#c4ebd9] ring-1 ring-emerald-700/20 outline outline-offset-[14px] outline-emerald-700/15 dark:bg-emerald-900"
-            />
+        <div
+          className="relative mx-auto aspect-[5/4] w-full max-w-[310px] md:max-w-[510px]"
+          aria-hidden
+        >
+          {imageSrc.trim() ? (
             <Image
               src={imageSrc.trim()}
               alt=""
-              width={2496}
-              height={1664}
-              sizes="(min-width: 1200px) 780px, (min-width: 768px) 66vw, 112vw"
+              fill
               preload
-              className="absolute bottom-0 left-1/2 w-[115%] max-w-none -translate-x-1/2 md:w-[142%]"
+              sizes="(min-width:768px) 45vw,310px"
+              className="rounded-3xl object-contain"
             />
-            <div className="absolute bottom-[13%] left-0 flex items-center gap-3 max-sm:scale-[0.8] origin-left rounded-xl bg-white p-3 text-sm text-emerald-950 shadow-[0_12px_36px_#092e2326] lg:p-4">
-              <FileCheck2
-                aria-hidden
-                className="size-10 rounded-lg bg-emerald-100 p-2 text-emerald-800"
-              />
-              <div>
-                <p className="font-bold">Filing support</p>
-                <p className="mt-0.5 flex items-center gap-1 text-xs text-emerald-800">
-                  <Check size={14} aria-hidden />
-                  Document review
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+          ) : (
+            <FilingIllustration />
+          )}
+        </div>
       </div>
     </section>
+  );
+}
+
+function FilingIllustration() {
+  const id = useId().replace(/:/g, "");
+  return (
+    <svg viewBox="0 0 500 400" className="size-full" fill="none" aria-hidden>
+      <defs>
+        <linearGradient id={id + "folder"} x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#cff9be" />
+          <stop offset="1" stopColor="#69caa4" />
+        </linearGradient>
+      </defs>
+      {[142, 164, 186].map((r) => (
+        <circle
+          key={r}
+          cx="256"
+          cy="200"
+          r={r}
+          stroke="#b6ffd8"
+          strokeOpacity=".17"
+        />
+      ))}
+      <g transform="rotate(-9 245 220)">
+        <path
+          d="M94 302V120Q94 104 110 104H191L216 130H387Q403 130 403 146V302Z"
+          fill="#50b696"
+        />
+        <rect
+          x="151"
+          y="62"
+          width="221"
+          height="242"
+          rx="12"
+          fill="#f6ca7e"
+          transform="rotate(15 260 180)"
+        />
+        <rect x="137" y="48" width="217" height="243" rx="12" fill="#fffdf5" />
+        <path
+          d="M158 79H231"
+          stroke="#145447"
+          strokeWidth="10"
+          strokeLinecap="round"
+        />
+        <path
+          d="M158 98H272"
+          stroke="#b3cec5"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        {[126, 157, 188].map((y, i) => (
+          <g key={y} transform={`translate(158 ${y})`}>
+            <rect width="16" height="16" rx="4" fill="#c6efdd" />
+            <path
+              d="M4 8L7 11L13 4"
+              stroke="#04765c"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+            <path
+              d={`M30 8H${i === 1 ? 139 : 163}`}
+              stroke="#91b6aa"
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+          </g>
+        ))}
+        <path
+          d="M87 205Q84 190 100 190H188L211 211H401Q416 211 418 227L429 312Q431 328 414 328H121Q106 328 104 313Z"
+          fill={`url(#${id}folder)`}
+          stroke="#e3ffdb"
+          strokeWidth="2"
+        />
+        <path
+          d="M131 236H187"
+          stroke="#27886f"
+          strokeWidth="8"
+          strokeLinecap="round"
+        />
+      </g>
+      <g transform="translate(367 282) rotate(9)">
+        <path
+          d="M-38 24L-52 87L-17 73L0 94L13 38L31 87L49 65L70 74L46 10Z"
+          fill="#f6c36f"
+        />
+        <circle r="61" fill="#ffdb93" />
+        <circle r="52" fill="#0c5748" />
+        <circle r="45" stroke="#ffdf9e" strokeDasharray="2 5" strokeWidth="2" />
+        <path
+          d="M-22 1L-7 16L23 -16"
+          stroke="#f9ffd7"
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+      {[
+        [66, 114, 1],
+        [414, 70, 0.75],
+        [451, 158, 0.5],
+        [64, 312, 0.5],
+      ].map(([x, y, k]) => (
+        <path
+          key={x}
+          transform={`translate(${x} ${y}) scale(${k})`}
+          d="M0 -21Q2 -2 18 0Q2 2 0 21Q-2 2 -18 0Q-2 -2 0 -21"
+          fill="#ffdd95"
+        />
+      ))}
+    </svg>
   );
 }
 
@@ -382,7 +502,7 @@ export function ComplianceCheckList({
   serviceId,
   eyebrow = "Document Checklist",
   title = "Documents you’ll need",
-  subtitle = "Gather the required documents before you apply. Include optional documents only if they apply to you.",
+  subtitle = "Have these files ready before you apply. Add optional documents only if they apply to you.",
   filterMode = "all",
   columns = 2,
   showMimeType = true,
@@ -434,103 +554,27 @@ export function ComplianceCheckList({
     <section
       id="documents"
       aria-labelledby={headingId}
-      className="@container scroll-mt-20 mx-auto max-w-7xl px-4 py-16 text-foreground [overflow-wrap:anywhere] sm:px-6 lg:px-8 lg:py-24"
+      className="@container scroll-mt-20 mx-auto max-w-7xl px-4 py-16 text-foreground [overflow-wrap:anywhere] sm:px-6 lg:px-8 lg:py-18"
     >
       <div className={columns === 1 ? "mx-auto max-w-3xl" : ""}>
-        <header className="relative isolate flex items-center justify-between gap-6 overflow-hidden rounded-3xl bg-[#082e28] p-6 text-white @[34rem]:p-9 @[56rem]:px-12 @[56rem]:py-10">
-          <div className="max-w-2xl">
-            {eyebrow && (
-              <p className="mb-4 flex items-center gap-2 text-xs font-bold tracking-[0.16em] text-[#b9f5cc] uppercase">
-                <ClipboardCheck aria-hidden className="size-4 shrink-0" />
-                {eyebrow}
-              </p>
-            )}
-            <h2
-              id={headingId}
-              className="text-3xl leading-[1.1] font-semibold tracking-tight text-balance @[34rem]:text-4xl @[56rem]:text-5xl"
-            >
-              {title}
-            </h2>
-            {subtitle && (
-              <p className="mt-4 max-w-xl text-sm leading-6 text-emerald-50/80 @[34rem]:text-base">
-                {subtitle}
-              </p>
-            )}
-          </div>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 240 160"
-            fill="none"
-            className="hidden w-1/4 max-w-60 shrink-0 overflow-visible @[42rem]:block"
+        <header>
+          {eyebrow && (
+            <p className="mb-3 text-xs font-bold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-300">
+              {eyebrow}
+            </p>
+          )}
+          <h2
+            id={headingId}
+            className="font-serif text-4xl tracking-tight sm:text-5xl"
           >
-            {[96, 120, 144, 168, 192, 216].map((r) => (
-              <circle
-                key={r}
-                cx="135"
-                cy="90"
-                r={r}
-                stroke="#a4efc8"
-                opacity=".12"
-              />
-            ))}
-            <g transform="rotate(-7 120 80)">
-              <path
-                d="M40 126V40Q40 30 50 30H91L107 46H186Q196 46 196 56V126Z"
-                fill="#43aa83"
-              />
-              <rect
-                x="67"
-                y="28"
-                width="106"
-                height="99"
-                rx="7"
-                fill="#b8ead4"
-                transform="rotate(-7 67 28)"
-              />
-              <rect
-                x="84"
-                y="10"
-                width="95"
-                height="113"
-                rx="7"
-                fill="#f6fff9"
-                transform="rotate(9 84 10)"
-              />
-              <path
-                d="M99 34L150 42M97 46L139 53"
-                stroke="#73b5a0"
-                strokeWidth="5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M40 126L30 70Q28 60 40 60H194Q206 60 208 72L217 126Q219 139 207 139H55Q42 139 40 126"
-                fill="#bbf4ce"
-              />
-              <path
-                d="M52 82H89"
-                stroke="#36856a"
-                strokeWidth="6"
-                strokeLinecap="round"
-              />
-            </g>
-            <circle
-              cx="194"
-              cy="119"
-              r="28"
-              fill="#0b624e"
-              stroke="#e1ffeb"
-              strokeWidth="4"
-            />
-            <path
-              d="M182 119L190 127L206 110"
-              stroke="white"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+            {title}
+          </h2>
+          {subtitle && (
+            <p className="mt-3 max-w-2xl leading-7 text-muted-foreground">
+              {subtitle}
+            </p>
+          )}
         </header>
-
         {allDocs.length > 0 && !isError && filterMode === "all" && (
           <div
             role="group"
@@ -626,7 +670,7 @@ export function ComplianceCheckList({
             <>
               <ul
                 role="list"
-                className={`grid w-full gap-5 ${GRID_CLASS[columns]}`}
+                className={`grid w-full gap-4 ${GRID_CLASS[columns]}`}
               >
                 {visibleDocs.map((doc) => {
                   const formats = showMimeType
@@ -646,10 +690,10 @@ export function ComplianceCheckList({
                   return (
                     <li
                       key={doc.id}
-                      className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-[0_4px_16px_-10px_rgba(8,46,40,0.18)] @[36rem]:p-6"
+                      className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-5 text-card-foreground transition-colors hover:border-emerald-600/50"
                     >
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <span className="grid size-11 place-items-center rounded-xl bg-[#eef8f2] text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200">
+                        <span className="grid size-9 place-items-center rounded-xl bg-[#eef8f2] text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200">
                           <Icon aria-hidden className="size-5" />
                         </span>
                         <span
@@ -673,14 +717,14 @@ export function ComplianceCheckList({
                           "Provide a clear, readable copy of this document."}
                       </p>
                       {(formats.length > 0 || size) && (
-                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-xs font-medium text-muted-foreground">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs font-medium text-muted-foreground">
                           {!!formats.length && (
                             <div className="flex flex-wrap gap-1.5">
                               <span className="sr-only">Accepted formats</span>
                               {formats.map((label) => (
                                 <span
                                   key={label}
-                                  className="rounded-md border border-border px-2 py-1 text-[11px] font-semibold tracking-wide"
+                                  className="rounded-md bg-muted px-2 py-1 text-[11px] font-semibold tracking-wide"
                                 >
                                   {label}
                                 </span>
@@ -849,7 +893,7 @@ function ServicePricingCard({
   return (
     <section className="mx-auto max-w-5xl px-4 sm:px-6">
       <div className="grid overflow-hidden rounded-3xl border bg-card shadow-lg shadow-emerald-950/5 md:grid-cols-2">
-        <div className="relative isolate overflow-hidden bg-[#083e35] p-7 text-white sm:p-10">
+        <div className="relative isolate overflow-hidden bg-[#073d34] p-7 text-white sm:p-10">
           <svg
             aria-hidden="true"
             viewBox="0 0 400 400"
@@ -868,17 +912,17 @@ function ServicePricingCard({
               />
             ))}
           </svg>
-          <h2 className="text-3xl font-semibold tracking-tight">
+          <h2 className="font-serif text-4xl tracking-tight">
             Service pricing
           </h2>
           <p className="mt-8 text-sm text-emerald-100">Total including GST</p>
-          <p className="mt-2 text-4xl font-semibold tracking-tight tabular-nums">
+          <p className="mt-2 text-[clamp(2rem,4vw,3rem)] font-semibold tracking-tight tabular-nums">
             ₹{formatMoney(total / 100)}
           </p>
           {orderHref && (
             <Link
               href={orderHref}
-              className="mt-8 inline-flex w-full items-center justify-center gap-3 rounded-xl bg-[#baf6cc] px-4 py-4 font-semibold text-[#082e28] hover:bg-white"
+              className="mt-8 inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#cdf6b5] px-4 py-4 font-semibold text-[#082e28] hover:bg-white"
             >
               Start application <ArrowRight size={18} aria-hidden />
             </Link>
@@ -904,10 +948,12 @@ function ServicePricingCard({
                       : " (fixed)"}
                   </dt>
                   <dd>
-                    ₹{formatMoney(
+                    ₹
+                    {formatMoney(
                       price.commType === "FIXED"
                         ? toNumber(price.commValue)
-                        : (fee - Math.round(toNumber(price.amount) * 100)) / 100,
+                        : (fee - Math.round(toNumber(price.amount) * 100)) /
+                            100,
                     )}
                   </dd>
                 </div>
@@ -970,44 +1016,6 @@ const defaultSteps: ProcessStep[] = [
   },
 ];
 
-function RouteIllustration() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 420 150"
-      fill="none"
-      className="pointer-events-none mt-8 hidden w-full @[52rem]:block"
-    >
-      {Array.from({ length: 17 }, (_, i) => (
-        <path
-          key={i}
-          d={`M-10 ${62 + 5 * i} C115 ${-68 + 10 * i} 200 ${238 - 6 * i} 435 ${54 + 5 * i}`}
-          stroke="#78dcb7"
-          strokeOpacity=".16"
-        />
-      ))}
-      <path
-        d="M54 100 C110 100 116 38 180 54 S263 142 361 31"
-        stroke="#c2f7ce"
-        strokeWidth="2"
-        strokeDasharray="4 7"
-        strokeLinecap="round"
-      />
-      {[
-        [54, 100],
-        [180, 54],
-        [275, 85],
-        [361, 31],
-      ].map(([x, y]) => (
-        <g key={x}>
-          <circle cx={x} cy={y} r="13" fill="#0b4339" stroke="#95ddb4" />
-          <circle cx={x} cy={y} r="5" fill="#c2f7ce" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 export function ComplianceProcessSteps({
   eyebrow = "How it works",
   heading = "From application to filing",
@@ -1025,102 +1033,91 @@ export function ComplianceProcessSteps({
   return (
     <section
       aria-labelledby={headingId}
-      className="@container mx-auto max-w-7xl px-4 py-16 text-foreground sm:px-6 lg:px-8 lg:py-24"
+      className="@container mx-auto max-w-7xl px-4 py-16 text-foreground sm:px-6 lg:px-8 lg:py-18"
     >
-      <div className="grid items-start gap-10 [overflow-wrap:anywhere] @[52rem]:grid-cols-[2fr_3fr] @[52rem]:gap-14 @[68rem]:gap-20">
-        <header
-          className={
-            featured
-              ? "overflow-hidden rounded-3xl bg-[#082e28] text-white"
-              : ""
-          }
-        >
-          <div className={featured ? "p-6 @[28rem]:p-9 @[52rem]:pb-0" : ""}>
-            {eyebrow && (
-              <p
-                className={cn(
-                  "mb-4 text-xs font-bold tracking-[0.16em] uppercase",
-                  featured
-                    ? "text-[#c2f7ce]"
-                    : "text-emerald-800 dark:text-emerald-300",
-                )}
-              >
-                {eyebrow}
-              </p>
-            )}
-            <h2
-              id={headingId}
-              className="max-w-sm text-4xl leading-[1.09] font-semibold tracking-tight text-balance @[64rem]:text-5xl"
-            >
-              {heading}
-            </h2>
-            {description && (
-              <p
-                className={cn(
-                  "mt-5 max-w-md text-base leading-7 whitespace-pre-line",
-                  featured ? "text-emerald-50/80" : "text-muted-foreground",
-                )}
-              >
-                {description}
-              </p>
-            )}
-            {ctaLabel.trim() &&
-              /^(?:\/(?![\/\\])|#|https?:\/\/|mailto:|tel:)/i.test(href) && (
-                <Link
-                  href={href}
-                  className={cn(
-                    "mt-7 inline-flex items-center gap-3 rounded-full px-5 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4",
-                    featured
-                      ? "bg-[#c2f7ce] text-[#082e28] hover:bg-white"
-                      : "bg-[#082e28] text-white hover:bg-emerald-800 dark:bg-emerald-200 dark:text-emerald-950",
-                  )}
-                >
-                  {ctaLabel}
-                  <ArrowUpRight aria-hidden className="size-4 shrink-0" />
-                </Link>
+      <header className="flex flex-wrap items-end justify-between gap-5">
+        <div>
+          {eyebrow && (
+            <p className="mb-3 text-xs font-bold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-300">
+              {eyebrow}
+            </p>
+          )}
+          <h2
+            id={headingId}
+            className="font-serif text-4xl tracking-tight sm:text-5xl"
+          >
+            {heading}
+          </h2>
+          {description && (
+            <p className="mt-3 max-w-2xl whitespace-pre-line leading-7 text-muted-foreground">
+              {description}
+            </p>
+          )}
+        </div>
+        {ctaLabel.trim() &&
+          /^(?:\/(?![\/\\])|#|https?:\/\/|mailto:|tel:)/i.test(href) && (
+            <Link
+              href={href}
+              className={cn(
+                "inline-flex items-center gap-3 rounded-full px-5 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4",
+                featured
+                  ? "bg-[#073d34] text-white hover:bg-emerald-800 dark:bg-emerald-200 dark:text-emerald-950"
+                  : "border hover:underline",
               )}
-          </div>
-          {featured && <RouteIllustration />}
-        </header>
-        <ol role="list" className="min-w-0 @[52rem]:py-2">
-          {items.map((step, index) => (
-            <li
-              key={index}
-              className="relative grid grid-cols-[auto_1fr] gap-4 pb-9 last:pb-0 @[32rem]:gap-6"
             >
-              {index < items.length - 1 && (
-                <span
-                  aria-hidden
-                  className="absolute top-13 bottom-1 left-6 border-l border-dashed border-emerald-800/35 dark:border-emerald-200/40"
-                />
-              )}
+              {ctaLabel}
+              <ArrowUpRight aria-hidden className="size-4 shrink-0" />
+            </Link>
+          )}
+      </header>
+      <ol
+        className={cn(
+          "mt-10 grid gap-y-8 @[36rem]:grid-cols-2",
+          items.length === 3
+            ? "@[60rem]:grid-cols-3"
+            : items.length > 3
+              ? "@[60rem]:grid-cols-4"
+              : "",
+        )}
+      >
+        {items.map((step, index) => (
+          <li key={index} className="min-w-0">
+            <div className="flex items-center">
               <span
-                aria-hidden
-                className="grid size-12 place-items-center rounded-full border border-emerald-800/15 bg-[#ecf8f1] text-sm font-bold text-emerald-900 tabular-nums dark:border-emerald-300/20 dark:bg-emerald-300/10 dark:text-emerald-200"
+                className={cn(
+                  "grid size-11 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums",
+                  featured
+                    ? "bg-[#073d34] text-[#cdf6b5] dark:bg-[#cdf6b5] dark:text-emerald-950"
+                    : "border",
+                )}
               >
                 {String(index + 1).padStart(2, "0")}
               </span>
-              <div className="min-w-0 pt-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-lg leading-7 font-semibold tracking-tight @[32rem]:text-xl">
-                    {step.title}
-                  </h3>
-                  {step.note?.trim() && (
-                    <span className="max-w-full rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
-                      {step.note}
-                    </span>
-                  )}
-                </div>
-                {step.description && (
-                  <p className="mt-2 max-w-xl text-[15px] leading-6 whitespace-pre-line text-muted-foreground">
-                    {step.description}
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
+              {index < items.length - 1 && (
+                <span
+                  aria-hidden
+                  className="mx-4 hidden grow border-t border-dashed border-emerald-700/30 @[36rem]:block dark:border-emerald-300/40"
+                />
+              )}
+            </div>
+            <div className="mt-4 @[36rem]:pr-7">
+              {step.note && (
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  {step.note}
+                </p>
+              )}
+              <h3 className="text-lg font-semibold tracking-tight">
+                {step.title}
+              </h3>
+              {step.description && (
+                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
+                  {step.description}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
