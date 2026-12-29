@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 
 import { Suspense } from "react";
 import { headers } from "next/headers";
@@ -14,6 +16,32 @@ export const metadata = pageMetadata(
   "/services",
 );
 
+// Keep deep results reachable without scrolling or executing client code.
+async function ServiceIndex() {
+    const services = await prisma.service.findMany({
+        where: { isActive: true },
+        select: { name: true, slug: true },
+        orderBy: { name: "asc" },
+    });
+    if (services.length <= 12) return null;
+    return (
+        <details className="mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
+            <summary className="cursor-pointer text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+                All services A–Z ({services.length})
+            </summary>
+            <ul className="mt-4 columns-1 gap-6 text-sm sm:columns-2 lg:columns-3">
+                {services.map(service => (
+                    <li key={service.slug} className="break-inside-avoid py-1.5">
+                        <Link href={`/services/${encodeURIComponent(service.slug)}`} prefetch={false} className="hover:underline">
+                            {service.name}
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </details>
+    );
+}
+
 async function ServicesContent() {
     const sessionData = await auth.api.getSession({
         headers: await headers(),
@@ -23,6 +51,7 @@ async function ServicesContent() {
     if (!sessionData) {
         return (
             <PublicCatalog>
+                <ServiceIndex />
                 <ListService title="Business Registration and Tax Services" isActive />
             </PublicCatalog>
         );

@@ -102,16 +102,16 @@ async function getSitemap(): Promise<MetadataRoute.Sitemap> {
   // Prevent duplicate URLs
   const routes = new Map<string, SitemapEntry>();
 
-  // Active services lookup
-  const activeServices = new Map(
-    services.map((service) => [
-      service.slug,
-      service.updatedAt,
-    ]),
+  // A CMS document is optional for a service. An explicit opt-out still wins.
+  const excluded = new Set(
+    pages.filter(page => readPageSeo(page.document).noIndex)
+      .map(page => normalizePath(page.path)),
   );
+  const activeServices = new Set(services.map(service => service.slug));
 
   // Add unique routes and retain the latest modification date
   function addRoute(path: string, lastModified?: Date): void {
+    if (excluded.has(normalizePath(path))) return;
     const url = `${SITE_URL}${path}`;
 
     const existing = routes.get(url);
@@ -150,7 +150,15 @@ async function getSitemap(): Promise<MetadataRoute.Sitemap> {
     );
   }
 
-  // ----------------------------------------
+  // Service records have their own route even without a CMS page.
+  for (const service of services) {
+    const path = `services/${service.slug}`;
+    if (service.slug && service.slug !== "add" && !service.slug.includes("/") &&
+        isPublicPath(path) && !excluded.has(path)) {
+      addRoute(`/services/${encodeURIComponent(service.slug)}`, service.updatedAt);
+    }
+  }
+
   // Dynamic Puck CMS pages
   // ----------------------------------------
 
@@ -171,27 +179,9 @@ async function getSitemap(): Promise<MetadataRoute.Sitemap> {
 
       const slug = segments[1];
 
-      const serviceUpdatedAt = activeServices.get(slug);
-
-      // Skip inactive or deleted services
-      if (!serviceUpdatedAt) {
-        continue;
+      if (activeServices.has(slug) && !excluded.has(path)) {
+        addRoute(`/services/${encodeURIComponent(slug)}`, page.updatedAt);
       }
-
-      // Use the latest modification date
-      // from Service and Puck Page
-      const lastModified = new Date(
-        Math.max(
-          serviceUpdatedAt.getTime(),
-          page.updatedAt.getTime(),
-        ),
-      );
-
-      addRoute(
-        `/services/${encodeURIComponent(slug)}`,
-        lastModified,
-      );
-
       continue;
     }
 
