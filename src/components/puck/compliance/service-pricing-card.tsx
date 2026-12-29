@@ -8,7 +8,6 @@ import {
     ArrowRight,
     Receipt,
     ShieldCheck,
-    Sparkles,
 } from "lucide-react";
 
 import { useTRPC } from "@/trpc/client";
@@ -20,9 +19,7 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type CommType = "PERCENTAGE" | "FIXED";
@@ -100,9 +97,9 @@ function computeCommissionDisplay(
 
 export function ServicePricingCard({
     serviceId,
-    badgeText = "Active Plan",
-    title = "Service Pricing",
-    subtitle = "Transparent pricing with active rate snapshot.",
+    badgeText = "Service plan",
+    title = "Service pricing",
+    subtitle = "Review your fees and taxes before you apply.",
     currencySymbol = "₹",
     showCta = true,
     ctaLabel = "Continue to Application",
@@ -211,169 +208,117 @@ export function ServicePricingCard({
     const gstAmount = (baseFinalPrice * gstRate) / 100;
     const totalWithGst = baseFinalPrice + gstAmount;
 
+    const commission = computeCommissionDisplay(price, currencySymbol);
+    const included = features.filter(({ label }) => label.trim());
+    const actionClass = "group flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-[#baf6cc] px-4 py-3 text-center text-sm font-semibold text-[#0a392e] transition-colors hover:bg-[#dcffe6] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+    const action = (
+        <>
+            <span>{ctaLabel}</span>
+            <ArrowRight aria-hidden className="size-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+        </>
+    );
+    const hasDetails = showBreakdown || included.length > 0;
+
     return (
-        <section className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
-            <Card className="border-primary/25 relative overflow-hidden shadow-md">
-                <div className="from-primary/10 via-primary/5 pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b to-transparent" />
-
-                <CardHeader className="relative space-y-2 pb-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        {badgeText && (
-                            <Badge variant="secondary" className="gap-1.5 font-medium">
-                                <Sparkles className="text-primary h-3.5 w-3.5" />
-                                <span>{badgeText}</span>
-                            </Badge>
-                        )}
-
-                        <Badge
-                            variant={price.isActive ? "default" : "outline"}
-                            className="text-xs"
-                        >
-                            {price.isActive ? "Active Rate" : "Archived Rate"}
-                        </Badge>
-                    </div>
-
-                    <CardTitle className="pt-1 text-2xl font-bold tracking-tight">
-                        {title}
-                    </CardTitle>
-                    {subtitle && (
-                        <CardDescription className="text-sm">{subtitle}</CardDescription>
-                    )}
-                </CardHeader>
-
-                <CardContent className="relative space-y-6">
-                    {/* Primary Price Callout */}
-                    <div className="border-border/70 bg-muted/40 flex flex-col justify-between gap-3 rounded-2xl border p-5 sm:flex-row sm:items-end">
-                        <div>
-                            <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                                Total Payable (incl. {gstRate}% GST)
-                            </p>
-                            <div className="mt-1 flex items-baseline gap-1">
-                                <span className="text-muted-foreground text-xl font-semibold">
-                                    {currencySymbol}
-                                </span>
-                                <span className="text-foreground text-4xl font-extrabold tracking-tight">
-                                    {formatMoney(totalWithGst)}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="secondary" className="w-fit py-1 text-xs">
-                                GST Rate: {gstRate}%
-                            </Badge>
-
-                            {showCommissionBadge && (
-                                <Badge variant="outline" className="w-fit gap-1.5 py-1 text-xs">
-                                    <Receipt className="h-3.5 w-3.5" />
-                                    <span>
-                                        {price.commType === "PERCENTAGE"
-                                            ? `${computeCommissionDisplay(price, currencySymbol)} Fee`
-                                            : `${computeCommissionDisplay(price, currencySymbol)} Service Fee`}
-                                    </span>
-                                </Badge>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Base, Fee & GST Breakdown */}
-                    {showBreakdown && (
-                        <div className="border-border/60 bg-card space-y-2.5 rounded-xl border p-4 text-sm">
-                            <div className="flex items-center justify-between">
-                                <span className="text-muted-foreground">Base Service Fee</span>
-                                <span className="font-medium tabular-nums">
-                                    {currencySymbol}
-                                    {formatMoney(price.amount)}
-                                </span>
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                <span className="text-muted-foreground">
-                                    Commission (
-                                    {price.commType === "PERCENTAGE" ? "Percentage" : "Fixed"})
-                                </span>
-                                <span className="font-medium tabular-nums">
-                                    {computeCommissionDisplay(price, currencySymbol)}
-                                </span>
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                <span className="text-muted-foreground">
-                                    Subtotal (Before GST)
-                                </span>
-                                <span className="font-medium tabular-nums">
-                                    {currencySymbol}
-                                    {formatMoney(baseFinalPrice)}
-                                </span>
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                <span className="text-muted-foreground">
-                                    GST ({gstRate}%)
-                                </span>
-                                <span className="font-medium tabular-nums">
-                                    + {currencySymbol}
-                                    {formatMoney(gstAmount)}
-                                </span>
-                            </div>
-
-                            <Separator />
-
-                            <div className="flex items-center justify-between font-semibold">
-                                <span>Final Amount (incl. GST)</span>
-                                <span className="text-primary tabular-nums">
-                                    {currencySymbol}
-                                    {formatMoney(totalWithGst)}
-                                </span>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Included Highlights */}
-                    {features && features.length > 0 && (
-                        <ul className="space-y-2.5">
-                            {features.map((feat, idx) => (
-                                <li
-                                    key={idx}
-                                    className="text-foreground/90 flex items-center gap-2.5 text-sm"
-                                >
-                                    <span className="bg-primary/10 text-primary flex h-5 w-5 shrink-0 items-center justify-center rounded-full">
-                                        <Check className="h-3 w-3" />
-                                    </span>
-                                    <span>{feat.label}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </CardContent>
-
-                <CardFooter className="border-border/60 flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                        <ShieldCheck className="text-primary h-4 w-4 shrink-0" />
-                        <span>Price locked at order creation</span>
-                    </div>
-
-                    {showCta &&
-                        ctaLabel &&
-                        (isEditorPreview ? (
-                            <Button type="button" className="w-full gap-2 sm:w-auto">
-                                <span>{ctaLabel}</span>
-                                <ArrowRight className="h-4 w-4" />
-                            </Button>
-                        ) : (
-                            <Link
-                                href={targetHref}
-                                className={cn(
-                                    buttonVariants({ variant: "default" }),
-                                    "w-full gap-2 sm:w-auto"
-                                )}
-                            >
-                                <span>{ctaLabel}</span>
-                                <ArrowRight className="h-4 w-4" />
-                            </Link>
+        <section className="@container mx-auto w-full max-w-4xl px-4 py-8 [overflow-wrap:anywhere]">
+            <div className={cn(
+                "bg-card text-card-foreground border-border/70 mx-auto grid overflow-hidden rounded-3xl border shadow-[0_18px_55px_-25px_rgba(8,57,45,0.28)]",
+                hasDetails ? "@[42rem]:grid-cols-[0.95fr_1.05fr]" : "max-w-md"
+            )}>
+                <div className="relative isolate flex min-w-0 flex-col overflow-hidden bg-linear-to-br from-[#083e35] via-[#095044] to-[#07362f] p-6 text-white @[28rem]:p-8">
+                    <svg aria-hidden="true" viewBox="0 0 400 400" fill="none"
+                        className="pointer-events-none absolute -top-20 -right-40 -z-10 w-96 text-emerald-200/15">
+                        {Array.from({ length: 25 }, (_, i) => (
+                            <ellipse key={i} cx="200" cy="200" rx={80 + i * 4} ry={170 - i * 2}
+                                transform={`rotate(${i * 4} 200 200)`} stroke="currentColor" />
                         ))}
-                </CardFooter>
-            </Card>
+                    </svg>
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-medium">
+                        {badgeText && (
+                            <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">
+                                {badgeText}
+                            </span>
+                        )}
+                        <span className="flex items-center gap-2 text-emerald-50">
+                            <span className={cn("size-2 shrink-0 rounded-full", price.isActive ? "bg-emerald-300" : "bg-amber-300")} />
+                            {price.isActive ? "Active rate" : "Archived rate"}
+                        </span>
+                    </div>
+                    <h2 className="mt-7 text-3xl font-semibold tracking-tight">{title}</h2>
+                    {subtitle && <p className="mt-2 text-sm leading-6 text-emerald-50/85">{subtitle}</p>}
+                    <div className="my-auto py-8">
+                        <p className="text-xs font-semibold tracking-[0.14em] text-emerald-100 uppercase">Total payable</p>
+                        <p className="mt-2 text-[clamp(2rem,7cqi,3.25rem)] leading-tight font-semibold tracking-tight tabular-nums">
+                            <span className="mr-1 text-[0.72em] font-medium text-emerald-100">{currencySymbol}</span>
+                            {formatMoney(totalWithGst)}
+                        </p>
+                        <p className="mt-1 text-sm text-emerald-50/85">Includes {gstRate}% GST</p>
+                        {showCommissionBadge && (
+                            <span className="mt-4 inline-flex max-w-full items-center gap-2 rounded-lg bg-black/15 px-3 py-2 text-xs text-emerald-50">
+                                <Receipt aria-hidden className="size-4 shrink-0" />
+                                <span>{commission} commission included</span>
+                            </span>
+                        )}
+                    </div>
+                    <div className="space-y-3">
+                        {showCta && ctaLabel && (isEditorPreview ? (
+                            <button type="button" disabled className={actionClass}>{action}</button>
+                        ) : (
+                            <Link href={targetHref} className={actionClass}>{action}</Link>
+                        ))}
+                        <p className="flex items-center justify-center gap-2 text-xs text-emerald-50/85">
+                            <ShieldCheck aria-hidden className="size-4 shrink-0" />
+                            Price locked at order creation
+                        </p>
+                    </div>
+                </div>
+                {hasDetails && (
+                    <div className="flex min-w-0 flex-col justify-center gap-7 p-6 @[28rem]:p-8">
+                        {showBreakdown && (
+                            <div>
+                                <h3 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+                                    <Receipt aria-hidden className="size-5 text-emerald-700 dark:text-emerald-300" />
+                                    Price breakdown
+                                </h3>
+                                <dl className="mt-5 space-y-3.5 text-sm">
+                                    {[
+                                        ["Base service fee", currencySymbol + formatMoney(price.amount)],
+                                        [price.commType === "FIXED" ? "Fixed commission" : "Commission rate", commission],
+                                        ["Subtotal before GST", currencySymbol + formatMoney(baseFinalPrice)],
+                                        [`GST (${gstRate}%)`, currencySymbol + formatMoney(gstAmount)],
+                                    ].map(([label, amount]) => (
+                                        <div key={label} className="flex justify-between gap-3">
+                                            <dt className="text-muted-foreground">{label}</dt>
+                                            <dd className="text-right font-medium tabular-nums">{amount}</dd>
+                                        </div>
+                                    ))}
+                                    <div className="border-border flex justify-between gap-3 border-t border-dashed pt-4 text-base font-semibold">
+                                        <dt>Total including GST</dt>
+                                        <dd className="text-right text-emerald-800 tabular-nums dark:text-emerald-300">
+                                            {currencySymbol}{formatMoney(totalWithGst)}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        )}
+                        {included.length > 0 && (
+                            <div className="rounded-2xl bg-[#f1f8f4] p-5 dark:bg-emerald-400/10">
+                                <h3 className="font-semibold tracking-tight">What’s included</h3>
+                                <ul className="mt-3 space-y-3">
+                                    {included.map(({ label }, index) => (
+                                        <li key={index} className="flex items-start gap-2.5 text-sm leading-5">
+                                            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-300/15 dark:text-emerald-200">
+                                                <Check aria-hidden className="size-3.5" strokeWidth={2.5} />
+                                            </span>
+                                            {label}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
         </section>
     );
 }
@@ -446,9 +391,9 @@ export const ServicePricingCardBlock: ComponentConfig<ServicePricingCardProps> =
     },
     defaultProps: {
         serviceId: "",
-        badgeText: "Active Plan",
-        title: "Service Pricing",
-        subtitle: "Transparent pricing with active rate snapshot.",
+        badgeText: "Service plan",
+        title: "Service pricing",
+        subtitle: "Review your fees and taxes before you apply.",
         currencySymbol: "₹",
         showBreakdown: true,
         showCommissionBadge: true,

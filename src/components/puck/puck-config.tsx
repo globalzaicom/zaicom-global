@@ -29,6 +29,11 @@ import {
   type ComplianceFooterProps
 } from "@/components/puck/compliance/compliance-footer";
 
+import {
+  ComplianceProcessStepsBlock,
+  type ComplianceProcessStepsProps
+} from "@/components/puck/compliance/compliance-steps"
+
 type Props = {
   CategoryList: CategoryListPuckProps;
   ServiceList: ServiceListPuckProps;
@@ -36,7 +41,8 @@ type Props = {
   ServicePricingCard: ServicePricingCardProps;
   ComplianceFaq: ComplianceFaqProps;
   ComplianceCheckList:ComplianceCheckListProps;
-  ComplianceFooter:ComplianceFooterProps
+  ComplianceFooter:ComplianceFooterProps;
+  ComplianceSteps:ComplianceProcessStepsProps
 };
 
 
@@ -80,7 +86,8 @@ export const config: Config<Props, SeoFields, CategoryGroup> = {
           "ServicePricingCard",
           "ComplianceFaq",
           "ComplianceCheckList",
-          "ComplianceFooter"
+          "ComplianceFooter",
+          "ComplianceSteps"
       ],
     },
   },
@@ -91,7 +98,8 @@ export const config: Config<Props, SeoFields, CategoryGroup> = {
     ServicePricingCard:ServicePricingCardBlock,
     ComplianceFaq:ComplianceFaqBlock,
     ComplianceCheckList:ComplianceCheckListBlock,
-    ComplianceFooter:ComplianceFooterBlock
+    ComplianceFooter:ComplianceFooterBlock,
+    ComplianceSteps:ComplianceProcessStepsBlock
   },
 };
 

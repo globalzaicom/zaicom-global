@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import type { ComponentConfig } from "@puckeditor/core";
-import { ShieldCheck, FileCheck2, Scale, Mail } from "lucide-react";
-
-import { Separator } from "@/components/ui/separator";
+import { Brand, phone } from "@/components/landing/brand";
 
 export type ComplianceFooterLink = {
   label: string;
@@ -30,197 +28,133 @@ export interface ComplianceFooterProps {
   isEditorPreview?: boolean;
 }
 
+const defaults = {
+  brandName: "Zaicom Global",
+  tagline: "Company registration, tax filing and accounting support across India.",
+  badgeText: "",
+  supportEmail: "",
+  showDisclaimer: false,
+  disclaimerTitle: "Regulatory & Filing Notice",
+  disclaimerText:
+    "Processing timelines and government approvals depend on statutory authorities and completeness of submitted documents. Order status history and payment records remain available in your account.",
+  columns: [
+    {
+      heading: "Services",
+      links: [
+        { label: "All services", href: "/services" },
+        { label: "Browse categories", href: "/categories" },
+      ],
+    },
+    {
+      heading: "Zaicom Global",
+      links: [
+        { label: "Become a partner", href: "/#franchise" },
+        { label: "Sign in", href: "/auth/sign-in" },
+      ],
+    },
+    {
+      heading: "Get help",
+      links: [
+        { label: phone.label, href: phone.href },
+        { label: "Common questions", href: "/#faq" },
+      ],
+    },
+  ],
+  legalLinks: [],
+  copyrightText: "All rights reserved.",
+} satisfies ComplianceFooterProps;
+
 function FooterNavLink({
   href,
   label,
   isEditorPreview,
-  className = "",
-}: {
-  href: string;
-  label: string;
-  isEditorPreview: boolean;
-  className?: string;
-}) {
-  if (isEditorPreview) {
-    return (
-      <span
-        className={`text-muted-foreground hover:text-primary cursor-default transition-colors ${className}`}
-      >
-        {label}
-      </span>
-    );
+}: ComplianceFooterLink & { isEditorPreview: boolean }) {
+  if (isEditorPreview || !href) return <span>{label}</span>;
+
+  if (/^(tel:|mailto:|https?:)/i.test(href)) {
+    return <a className="hover:underline" href={href}>{label}</a>;
   }
 
-  return (
-    <Link
-      href={href || "#"}
-      className={`text-muted-foreground hover:text-primary transition-colors ${className}`}
-    >
-      {label}
-    </Link>
-  );
+  return <Link className="hover:underline" href={href}>{label}</Link>;
 }
 
 export function ComplianceFooter({
-  brandName = "Compliance Desk",
-  tagline = "Structured registration workflows, clear document checklists, and transparent order audit trails.",
-  badgeText = "Compliance & Audit Ready",
-  supportEmail = "compliance@example.com",
-  disclaimerTitle = "Regulatory & Filing Notice",
-  disclaimerText = "Processing timelines and government approvals depend on statutory authorities and completeness of submitted documents. Order status history and payment records remain available in your account.",
-  showDisclaimer = true,
-  columns = [
-    {
-      heading: "Registrations",
-      links: [
-        { label: "GST Registration", href: "/services/gst-registration" },
-        { label: "MSME / Udyam", href: "/services/msme-udyam" },
-        { label: "FSSAI License", href: "/services/fssai-license" },
-      ],
-    },
-    {
-      heading: "Compliance & Orders",
-      links: [
-        { label: "Browse Categories", href: "/categories" },
-        { label: "Browse Services", href: "/services" },
-        { label: "Track My Orders", href: "/orders" },
-      ],
-    },
-  ],
-  legalLinks = [
-    { label: "Terms of Service", href: "/terms" },
-    { label: "Privacy Policy", href: "/privacy" },
-    { label: "Refund & Cancellation", href: "/refund-policy" },
-  ],
-  copyrightText = "All rights reserved.",
+  brandName = defaults.brandName,
+  tagline = defaults.tagline,
+  badgeText,
+  supportEmail,
+  disclaimerTitle = defaults.disclaimerTitle,
+  disclaimerText = defaults.disclaimerText,
+  showDisclaimer = defaults.showDisclaimer,
+  columns = defaults.columns,
+  legalLinks = defaults.legalLinks,
+  copyrightText = defaults.copyrightText,
   isEditorPreview = false,
 }: ComplianceFooterProps) {
-  const year = new Date().getFullYear();
-
   return (
-    <footer className="relative w-full overflow-hidden border-t border-border/70 bg-card">
-      {/* Subtle Top-Center Ambient Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-1/2 h-48 w-[640px] -translate-x-1/2 rounded-full bg-primary/5 blur-3xl"
-      />
-
-      <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
-        {/* Top Grid: Brand + Columns */}
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Brand & Contact */}
-          <div className="space-y-4 lg:col-span-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <ShieldCheck className="size-5" aria-hidden="true" />
-              </div>
-              <span className="text-lg font-extrabold tracking-tight text-foreground">
-                {brandName}
-              </span>
-              {badgeText && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-0.5 text-[11px] font-semibold tracking-wide text-primary">
-                  <FileCheck2 className="size-3" aria-hidden="true" />
-                  <span>{badgeText}</span>
-                </span>
-              )}
+    <footer id="contact" className="bg-[#082e28] text-white">
+      <div className="mx-auto grid max-w-7xl gap-9 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:px-8">
+        <div>
+          {brandName === defaults.brandName ? (
+            <div inert={isEditorPreview}>
+              <Brand />
             </div>
-
-            {tagline && (
-              <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-                {tagline}
-              </p>
-            )}
-
-            {supportEmail && (
-              <div className="pt-1">
-                {isEditorPreview ? (
-                  <span className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background px-4 py-1.5 text-xs font-medium text-muted-foreground sm:text-sm">
-                    <Mail className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span>{supportEmail}</span>
-                  </span>
-                ) : (
-                  <a
-                    href={`mailto:${supportEmail}`}
-                    className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary sm:text-sm"
-                  >
-                    <Mail className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span>{supportEmail}</span>
-                  </a>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Link Columns */}
-          {columns && columns.length > 0 && (
-            <div className="grid w-full grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7">
-              {columns.map((col, colIdx) => (
-                <div key={colIdx} className="space-y-3.5">
-                  <h3 className="text-[11px] font-bold tracking-wider text-foreground uppercase">
-                    {col.heading}
-                  </h3>
-                  <ul className="space-y-2.5 text-sm">
-                    {(col.links ?? []).map((link, linkIdx) => (
-                      <li key={linkIdx}>
-                        <FooterNavLink
-                          href={link.href}
-                          label={link.label}
-                          isEditorPreview={isEditorPreview}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
+          ) : (
+            <p className="text-xl font-bold tracking-tight">{brandName}</p>
+          )}
+          {badgeText && (
+            <p className="mt-3 text-xs font-semibold text-emerald-200">{badgeText}</p>
+          )}
+          {tagline && (
+            <p className="mt-4 max-w-xs text-sm leading-6 text-emerald-50/75">
+              {tagline}
+            </p>
+          )}
+          {supportEmail && (
+            <p className="mt-3 text-sm text-emerald-50/80 [overflow-wrap:anywhere]">
+              <FooterNavLink
+                label={supportEmail}
+                href={`mailto:${supportEmail}`}
+                isEditorPreview={isEditorPreview}
+              />
+            </p>
           )}
         </div>
 
-        {/* Compliance Disclaimer Banner */}
-        {showDisclaimer && (disclaimerTitle || disclaimerText) && (
-          <div className="mt-10 flex flex-col gap-3 rounded-2xl border border-border/60 bg-muted/35 p-5 sm:flex-row sm:items-start sm:gap-4">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Scale className="size-4" aria-hidden="true" />
-            </div>
-            <div className="space-y-1">
-              {disclaimerTitle && (
-                <p className="text-xs font-bold tracking-wider text-foreground uppercase">
-                  {disclaimerTitle}
-                </p>
-              )}
-              {disclaimerText && (
-                <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
-                  {disclaimerText}
-                </p>
-              )}
-            </div>
-          </div>
+        {columns?.map((column, index) => (
+          <nav
+            key={index}
+            aria-label={column.heading}
+            className="grid content-start gap-3 text-sm text-emerald-50/80"
+          >
+            <h2 className="mb-1 font-semibold text-white">{column.heading}</h2>
+            {column.links?.map((link, linkIndex) => (
+              <FooterNavLink
+                key={linkIndex}
+                {...link}
+                isEditorPreview={isEditorPreview}
+              />
+            ))}
+          </nav>
+        ))}
+      </div>
+
+      {showDisclaimer && (disclaimerTitle || disclaimerText) && (
+        <div className="mx-auto max-w-7xl px-4 pb-6 text-xs leading-5 text-emerald-50/75 sm:px-6 lg:px-8">
+          {disclaimerTitle && <h2 className="font-semibold text-white">{disclaimerTitle}</h2>}
+          {disclaimerText && <p>{disclaimerText}</p>}
+        </div>
+      )}
+
+      <div className="mx-auto max-w-7xl border-t border-white/15 px-4 py-5 text-xs text-emerald-50/75 sm:px-6 lg:px-8">
+        <p>© {brandName}. {copyrightText}</p>
+        {!!legalLinks?.length && (
+          <nav aria-label="Legal links" className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+            {legalLinks.map((link, index) => (
+              <FooterNavLink key={index} {...link} isEditorPreview={isEditorPreview} />
+            ))}
+          </nav>
         )}
-
-        <Separator className="my-7 bg-border/60" />
-
-        {/* Bottom Bar */}
-        <div className="flex flex-col items-center justify-between gap-4 text-center text-xs sm:flex-row sm:text-left">
-          <p className="text-muted-foreground">
-            © {year} {brandName}. {copyrightText}
-          </p>
-
-          {legalLinks && legalLinks.length > 0 && (
-            <nav
-              aria-label="Legal links"
-              className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:justify-end"
-            >
-              {legalLinks.map((item, idx) => (
-                <FooterNavLink
-                  key={idx}
-                  href={item.href}
-                  label={item.label}
-                  isEditorPreview={isEditorPreview}
-                />
-              ))}
-            </nav>
-          )}
-        </div>
       </div>
     </footer>
   );
@@ -301,41 +235,7 @@ export const ComplianceFooterBlock: ComponentConfig<ComplianceFooterProps> = {
       label: "Copyright Suffix",
     },
   },
-  defaultProps: {
-    brandName: "Compliance Desk",
-    badgeText: "Compliance & Audit Ready",
-    tagline:
-      "Structured registration workflows, clear document checklists, and transparent order audit trails.",
-    supportEmail: "compliance@example.com",
-    showDisclaimer: true,
-    disclaimerTitle: "Regulatory & Filing Notice",
-    disclaimerText:
-      "Processing timelines and government approvals depend on statutory authorities and completeness of submitted documents. Order status history and payment records remain available in your account.",
-    columns: [
-      {
-        heading: "Registrations",
-        links: [
-          { label: "GST Registration", href: "/services/gst-registration" },
-          { label: "MSME / Udyam", href: "/services/msme-udyam" },
-          { label: "FSSAI License", href: "/services/fssai-license" },
-        ],
-      },
-      {
-        heading: "Compliance & Orders",
-        links: [
-          { label: "Browse Categories", href: "/categories" },
-          { label: "Browse Services", href: "/services" },
-          { label: "Track My Orders", href: "/orders" },
-        ],
-      },
-    ],
-    legalLinks: [
-      { label: "Terms of Service", href: "/terms" },
-      { label: "Privacy Policy", href: "/privacy" },
-      { label: "Refund & Cancellation", href: "/refund-policy" },
-    ],
-    copyrightText: "All rights reserved.",
-  },
+  defaultProps: defaults,
   render: ({ puck, ...props }) => (
     <ComplianceFooter {...props} isEditorPreview={puck.isEditing} />
   ),

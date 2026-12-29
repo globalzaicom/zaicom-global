@@ -1,14 +1,21 @@
 "use client";
 
+import { phone } from "@/components/landing/brand";
 import Link from "next/link";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentConfig } from "@puckeditor/core";
-import { AlertCircle, ArrowRight, Sparkles } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  Phone,
+  FileCheck2,
+} from "lucide-react";
 
 import { useTRPC } from "@/trpc/client";
 import { cn } from "@/lib/utils";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export type ServiceBySlugPayload = {
@@ -39,25 +46,53 @@ export interface ComplianceHeroProps {
   imageSrc?: string;
   imageAlt?: string;
   showImage?: boolean;
+  showSupportCard?: boolean;
+  supportTitle?: string;
+  supportDetail?: string;
   isEditorPreview?: boolean;
 }
 
+const defaults = {
+  slug: "",
+  badgeText: "Business services in India",
+  showStatusBadge: false,
+  headline: "GST, Income Tax and",
+  highlightedHeadline: "Company Registration in India",
+  subheadline:
+    "Starting a company or filing your next return? Get help with the paperwork, from your first document to final submission.",
+  showPrimaryCta: true,
+  primaryCtaLabel: "Explore services",
+  primaryCtaHref: "",
+  showSecondaryCta: true,
+  secondaryCtaLabel: "Call us",
+  secondaryCtaHref: "",
+  showImage: true,
+  imageSrc: "/images/hero-consultant.png",
+  imageAlt: "",
+  showSupportCard: true,
+  supportTitle: "Filing support",
+  supportDetail: "Document review",
+} satisfies ComplianceHeroProps;
+
 export function ComplianceHero({
-  slug = "",
-  badgeText = "BUSINESS COMPLIANCE MADE EASY",
-  showStatusBadge = false,
-  headline = "Complete Business Care,",
-  highlightedHeadline = "All Under One Roof.",
-  subheadline = "Manage your GST, TDS, accounting and business compliance with reliable professional support.",
-  showPrimaryCta = true,
-  primaryCtaLabel = "Explore Services",
-  primaryCtaHref,
-  showSecondaryCta = true,
-  secondaryCtaLabel = "Request a Call",
-  secondaryCtaHref = "/contact",
-  imageSrc = "/images/hero-consultant.png",
-  imageAlt = "Business compliance specialist working on laptop",
-  showImage = true,
+  slug = defaults.slug,
+  badgeText = defaults.badgeText,
+  showStatusBadge = defaults.showStatusBadge,
+  headline = defaults.headline,
+  highlightedHeadline = defaults.highlightedHeadline,
+  subheadline = defaults.subheadline,
+  showPrimaryCta = defaults.showPrimaryCta,
+  primaryCtaLabel = defaults.primaryCtaLabel,
+  primaryCtaHref = defaults.primaryCtaHref,
+  showSecondaryCta = defaults.showSecondaryCta,
+  secondaryCtaLabel = defaults.secondaryCtaLabel,
+  secondaryCtaHref = defaults.secondaryCtaHref,
+  showImage = defaults.showImage,
+  imageSrc = defaults.imageSrc,
+  imageAlt = defaults.imageAlt,
+  showSupportCard = defaults.showSupportCard,
+  supportTitle = defaults.supportTitle,
+  supportDetail = defaults.supportDetail,
   isEditorPreview = false,
 }: ComplianceHeroProps) {
   const trpc = useTRPC();
@@ -69,7 +104,9 @@ export function ComplianceHero({
     enabled: hasSlug,
   });
 
-  const service = hasSlug ? (data as ServiceBySlugPayload | null | undefined) : null;
+  const service = hasSlug
+    ? (data as ServiceBySlugPayload | null | undefined)
+    : null;
 
   const resolvedHeadline = service?.name || headline;
   const resolvedHighlightedHeadline = service ? "" : highlightedHeadline;
@@ -79,7 +116,7 @@ export function ComplianceHero({
     primaryCtaHref?.trim() ||
     (service?.slug ? `/services/${service.slug}/order` : "/services");
 
-  const resolvedSecondaryHref = secondaryCtaHref?.trim() || "/contact";
+  const resolvedSecondaryHref = secondaryCtaHref?.trim() || phone.href;
 
   const hasVisibleCta =
     (showPrimaryCta && Boolean(primaryCtaLabel)) ||
@@ -151,123 +188,117 @@ export function ComplianceHero({
 
   const isPrimaryDisabled = Boolean(service && !service.isActive);
 
+  const withImage = showImage && Boolean(imageSrc.trim());
+  const primaryClass =
+    "inline-flex min-h-12 items-center gap-3 rounded-lg bg-[#007a55] px-5 text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50";
+  const primaryContent = (
+    <>
+      {primaryCtaLabel}
+      <ArrowRight size={17} aria-hidden />
+    </>
+  );
+
   return (
-    <section className="relative overflow-hidden bg-background pt-10 pb-8 md:pt-14 md:pb-12">
-      {/* Subtle Top-Left Primary Ambient Glow */}
+    <section className="overflow-hidden bg-[#f4f9f6] text-[#102f29] dark:bg-[#0b241f] dark:text-white">
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-primary/20 blur-3xl"
-      />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
-        {/* Left Copy */}
-        <div className={cn("space-y-5 z-10", showImage ? "lg:col-span-6" : "lg:col-span-10")}>
-          <div className="flex flex-wrap items-center gap-2">
-            {badgeText && (
-              <Badge
-                variant="secondary"
-                className="rounded-md bg-primary/10 text-primary hover:bg-primary/10 font-semibold text-[11px] tracking-wider uppercase px-3 py-1"
-              >
-                {badgeText}
-              </Badge>
-            )}
-
-            {showStatusBadge && service && (
-              <Badge
-                variant={service.isActive ? "default" : "outline"}
-                className="gap-1 rounded-md text-[11px]"
-              >
-                <Sparkles className="h-3 w-3" />
-                <span>{service.isActive ? "Active Service" : "Inactive"}</span>
-              </Badge>
-            )}
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-foreground leading-[1.15]">
+        className={cn(
+          "mx-auto grid max-w-7xl items-center gap-8 px-4 pt-12 sm:px-6 md:pt-0 lg:px-8",
+          withImage ? "md:grid-cols-2" : "pb-12 md:pb-0",
+        )}
+      >
+        <div className="relative z-10 min-w-0 md:py-16 lg:py-20">
+          {(badgeText || (showStatusBadge && service)) && (
+            <div className="flex flex-wrap items-center gap-3">
+              {badgeText && (
+                <p className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.16em] text-emerald-800 dark:text-emerald-300">
+                  <span className="h-0.5 w-8 bg-current" />
+                  {badgeText}
+                </p>
+              )}
+              {showStatusBadge && service && (
+                <Badge variant={service.isActive ? "default" : "outline"}>
+                  {service.isActive ? "Active Service" : "Inactive"}
+                </Badge>
+              )}
+            </div>
+          )}
+          <h1 className="mt-5 text-[clamp(2.4rem,4.6vw,4.2rem)] font-semibold leading-[1.06] tracking-[-0.055em]">
             {resolvedHeadline}
             {resolvedHighlightedHeadline && (
               <>
                 {" "}
-                <span className="block text-primary">{resolvedHighlightedHeadline}</span>
+                <span className="text-[#007a55] dark:text-emerald-300">
+                  {resolvedHighlightedHeadline}
+                </span>
               </>
             )}
           </h1>
-
-          <p className="text-muted-foreground text-sm sm:text-base max-w-lg leading-relaxed">
-            {resolvedSubheadline}
-          </p>
-
+          {resolvedSubheadline && (
+            <p className="mt-5 max-w-md text-base leading-relaxed text-slate-600 lg:text-lg dark:text-emerald-50/80">
+              {resolvedSubheadline}
+            </p>
+          )}
           {hasVisibleCta && (
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="mt-8 flex flex-wrap gap-3 text-sm font-semibold">
               {showPrimaryCta &&
                 primaryCtaLabel &&
                 (isEditorPreview || isPrimaryDisabled ? (
-                  <Button
+                  <button
                     type="button"
                     disabled={isPrimaryDisabled}
-                    className="rounded-full px-6 h-10 font-semibold text-sm shadow-xs gap-2"
+                    className={primaryClass}
                   >
-                    <span>{primaryCtaLabel}</span>
-                    {service && <ArrowRight className="h-4 w-4" />}
-                  </Button>
+                    {primaryContent}
+                  </button>
                 ) : (
-                  <Link
-                    href={resolvedPrimaryHref}
-                    className={cn(
-                      buttonVariants({ variant: "default" }),
-                      "rounded-full px-6 h-10 font-semibold text-sm shadow-xs gap-2"
-                    )}
-                  >
-                    <span>{primaryCtaLabel}</span>
-                    {service && <ArrowRight className="h-4 w-4" />}
+                  <Link href={resolvedPrimaryHref} className={primaryClass}>
+                    {primaryContent}
                   </Link>
                 ))}
-
-              {showSecondaryCta &&
-                secondaryCtaLabel &&
-                (isEditorPreview ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="rounded-full px-6 h-10 font-semibold text-sm text-foreground dark:text-white"
-                  >
-                    {secondaryCtaLabel}
-                  </Button>
-                ) : (
-                  <Link
-                    href={resolvedSecondaryHref}
-                    className={cn(
-                      buttonVariants({ variant: "outline" }),
-                      "rounded-full px-6 h-10 font-semibold text-sm text-foreground dark:text-white"
-                    )}
-                  >
-                    {secondaryCtaLabel}
-                  </Link>
-                ))}
+              {showSecondaryCta && secondaryCtaLabel && (
+                <a
+                  href={isEditorPreview ? undefined : resolvedSecondaryHref}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-emerald-900/20 bg-white px-5 text-emerald-950 hover:border-emerald-700"
+                >
+                  <Phone size={16} aria-hidden />
+                  {secondaryCtaLabel}
+                </a>
+              )}
             </div>
           )}
         </div>
-
-        {/* Right Visual / Hero Cutout + Primary Wave Backdrop */}
-        {showImage && (
-          <div className="lg:col-span-6 relative flex justify-center lg:justify-end">
-            <div className="relative w-full max-w-[540px] h-[260px] sm:h-[320px] lg:h-[340px] flex items-end justify-center">
-              {/* Soft Curved Primary Backdrop Shape */}
-              <div
-                aria-hidden="true"
-                className="absolute bottom-0 right-0 w-[92%] h-[78%] rounded-tl-[120px] sm:rounded-tl-[160px] rounded-tr-[32px] sm:rounded-tr-[40px] bg-gradient-to-tr from-primary/35 via-primary/25 to-primary/10"
-              />
-              {imageSrc && (
-                <Image
-                  src={imageSrc}
-                  alt={imageAlt || "Hero visual"}
-                  className="relative z-10 h-[270px] sm:h-[330px] lg:h-[350px] w-auto object-contain object-bottom select-none"
-                  width={350}
-                  height={310}
-                  priority
+        {withImage && (
+          <div className="relative isolate mx-auto aspect-[1.32] w-full max-w-[540px] self-end md:aspect-[1.04]">
+            <div
+              aria-hidden
+              className="absolute inset-x-[4%] bottom-0 aspect-square translate-y-[26%] md:translate-y-[13%] rounded-full bg-[#c4ebd9] ring-1 ring-emerald-700/20 outline outline-offset-[14px] outline-emerald-700/15 dark:bg-emerald-900"
+            />
+            <Image
+              src={imageSrc.trim()}
+              alt={imageAlt}
+              width={2496}
+              height={1664}
+              sizes="(min-width: 1200px) 780px, (min-width: 768px) 66vw, 112vw"
+              preload={!isEditorPreview}
+              className="absolute bottom-0 left-1/2 w-[115%] max-w-none -translate-x-1/2 md:w-[142%]"
+            />
+            {showSupportCard && (supportTitle || supportDetail) && (
+              <div className="absolute bottom-[13%] left-0 flex items-center gap-3 max-sm:scale-[0.8] origin-left rounded-xl bg-white p-3 text-sm text-emerald-950 shadow-[0_12px_36px_#092e2326] lg:p-4">
+                <FileCheck2
+                  aria-hidden
+                  className="size-10 rounded-lg bg-emerald-100 p-2 text-emerald-800"
                 />
-              )}
-            </div>
+                <div>
+                  {supportTitle && <p className="font-bold">{supportTitle}</p>}
+                  {supportDetail && (
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-emerald-800">
+                      <Check size={14} aria-hidden />
+                      {supportDetail}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -300,7 +331,7 @@ export const ComplianceHeroBlock: ComponentConfig<ComplianceHeroProps> = {
     },
     highlightedHeadline: {
       type: "text",
-      label: "Highlighted Headline (second line)",
+      label: "Highlighted Headline",
     },
     subheadline: {
       type: "textarea",
@@ -336,7 +367,7 @@ export const ComplianceHeroBlock: ComponentConfig<ComplianceHeroProps> = {
     },
     secondaryCtaHref: {
       type: "text",
-      label: "Secondary Button Link",
+      label: "Secondary Button Link (blank uses brand phone)",
     },
     showImage: {
       type: "radio",
@@ -354,25 +385,18 @@ export const ComplianceHeroBlock: ComponentConfig<ComplianceHeroProps> = {
       type: "text",
       label: "Image Alt Text",
     },
+    showSupportCard: {
+      type: "radio",
+      label: "Support card",
+      options: [
+        { label: "Show", value: true },
+        { label: "Hide", value: false },
+      ],
+    },
+    supportTitle: { type: "text", label: "Support card title" },
+    supportDetail: { type: "text", label: "Support card detail" },
   },
-  defaultProps: {
-    slug: "",
-    badgeText: "BUSINESS COMPLIANCE MADE EASY",
-    showStatusBadge: false,
-    headline: "Complete Business Care,",
-    highlightedHeadline: "All Under One Roof.",
-    subheadline:
-      "Manage your GST, TDS, accounting and business compliance with reliable professional support.",
-    showPrimaryCta: true,
-    primaryCtaLabel: "Explore Services",
-    primaryCtaHref: "/services",
-    showSecondaryCta: true,
-    secondaryCtaLabel: "Request a Call",
-    secondaryCtaHref: "/contact",
-    showImage: true,
-    imageSrc: "/images/hero-consultant.png",
-    imageAlt: "Business compliance specialist working on laptop",
-  },
+  defaultProps: defaults,
   render: ({ puck, ...props }) => (
     <ComplianceHero {...props} isEditorPreview={puck.isEditing} />
   ),
