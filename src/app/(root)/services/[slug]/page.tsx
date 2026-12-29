@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
@@ -12,37 +11,60 @@ import { pageMetadata, readPageSeo } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { getQueryClient, HydrateClient, trpc } from "@/trpc/server";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+};
 
-// Share the database read between metadata and the rendered page for this request.
+// Share database reads between metadata and the rendered page.
 const getLanding = cache(async (slug: string) => {
   const key = `services/${slug}`;
+
   const [record, pages] = await Promise.all([
     prisma.service.findUnique({
       where: { slug },
       include: {
-        category: { select: { name: true, slug: true } },
+        category: {
+          select: {
+            name: true,
+            slug: true,
+          },
+        },
         documentRequirements: true,
       },
     }),
+
     prisma.page.findMany({
-      where: { path: { in: [key, `/${key}`, `${key}/`, `/${key}/`] } },
-      select: { document: true },
-      orderBy: { updatedAt: "desc" },
+      where: {
+        path: {
+          in: [key, `/${key}`, `${key}/`, `/${key}/`],
+        },
+      },
+      select: {
+        document: true,
+      },
+      orderBy: {
+        updatedAt: "desc",
+      },
     }),
   ]);
+
   if (!record) notFound();
 
   const { category, documentRequirements, ...service } = record;
+
   const seo = readPageSeo(pages[0]?.document);
+
   const noIndex =
     !service.isActive ||
     pages.some((page) => readPageSeo(page.document).noIndex);
+
   const path = `/services/${encodeURIComponent(service.slug)}`;
+
   const description =
     seo.description ||
     service.description?.trim() ||
     `Explore ${service.name} in India. Review the application steps and document checklist with ${SITE_NAME}.`;
+
   return {
     service,
     category,
@@ -54,22 +76,42 @@ const getLanding = cache(async (slug: string) => {
   };
 });
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { service, seo, path, description, noIndex } = await getLanding(
-    (await params).slug,
-  );
+// Dynamic SEO metadata
+export async function generateMetadata({
+  params,
+}: Props): Promise<Metadata> {
+  const { slug } = await params;
+
+  const { service, seo, path, description, noIndex } =
+    await getLanding(slug);
+
   const title = seo.title || service.name;
+
   return {
-    ...pageMetadata(title, description, path, seo.ogImage || undefined),
-    ...(noIndex && { robots: { index: false, follow: true } }),
+    ...pageMetadata(
+      title,
+      description,
+      path,
+      seo.ogImage || undefined,
+    ),
+
+    ...(noIndex && {
+      robots: {
+        index: false,
+        follow: true,
+      },
+    }),
   };
 }
 
 async function ServiceDetails({ params }: Props) {
   const [landing, session] = await Promise.all([
     params.then(({ slug }) => getLanding(slug)),
-    auth.api.getSession({ headers: await headers() }),
+    auth.api.getSession({
+      headers: await headers(),
+    }),
   ]);
+
   const {
     service,
     category,
@@ -78,27 +120,40 @@ async function ServiceDetails({ params }: Props) {
     description,
     noIndex,
   } = landing;
+
+  // Determine user role
   const roles = session?.user.role;
+
   const role = hasRole(roles, "admin")
     ? "admin"
     : hasRole(roles, "merchant")
       ? "merchant"
       : "user";
-  if (!service.isActive && role !== "admin") notFound();
 
-  // Hydrate only public fields. Pricing stays in the existing role-aware component.
+  // Restrict inactive services to administrators
+  if (!service.isActive && role !== "admin") {
+    notFound();
+  }
+
+  // Hydrate service and document queries
   const client = getQueryClient();
+
   client.setQueryData(
     trpc.public.service.getServiceBySlug.queryKey(service.slug),
     service,
   );
+
   client.setQueryData(
     trpc.public.document.getRequiredDocuments.queryKey(service.id),
     documentRequirements,
   );
 
+  // Breadcrumb data for SEO only
   const crumbs = [
-    { name: "Services", href: "/services" },
+    {
+      name: "Services",
+      href: "/services",
+    },
     ...(category
       ? [
           {
@@ -107,8 +162,13 @@ async function ServiceDetails({ params }: Props) {
           },
         ]
       : []),
-    { name: service.name, href: path },
+    {
+      name: service.name,
+      href: path,
+    },
   ];
+
+  // Service and breadcrumb structured data
   const schema = {
     "@context": "https://schema.org",
     "@graph": [
@@ -118,14 +178,23 @@ async function ServiceDetails({ params }: Props) {
         url: SITE_URL + path,
         description: service.description?.trim() || description,
         category: category?.name,
-        provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
-        areaServed: { "@type": "Country", name: "India" },
+
+        provider: {
+          "@type": "Organization",
+          name: SITE_NAME,
+          url: SITE_URL,
+        },
+
+        areaServed: {
+          "@type": "Country",
+          name: "India",
+        },
       },
       {
         "@type": "BreadcrumbList",
-        itemListElement: crumbs.map(({ name, href }, i) => ({
+        itemListElement: crumbs.map(({ name, href }, index) => ({
           "@type": "ListItem",
-          position: i + 1,
+          position: index + 1,
           name,
           item: SITE_URL + href,
         })),
@@ -143,32 +212,7 @@ async function ServiceDetails({ params }: Props) {
           }}
         />
       )}
-      <nav
-        aria-label="Breadcrumb"
-        className="mx-auto max-w-7xl px-5 py-3 text-sm sm:px-6 lg:px-8"
-      >
-        <ol className="flex flex-wrap items-center gap-2">
-          {crumbs.map(({ name, href }, i) => (
-            <li key={href} className="flex items-center gap-2">
-              {i > 0 && (
-                <span aria-hidden="true" className="text-muted-foreground">
-                  /
-                </span>
-              )}
-              {href === path ? (
-                <span aria-current="page">{name}</span>
-              ) : (
-                <Link
-                  className="text-muted-foreground hover:underline"
-                  href={href}
-                >
-                  {name}
-                </Link>
-              )}
-            </li>
-          ))}
-        </ol>
-      </nav>
+
       <HydrateClient>
         <ServiceLandingPage slug={service.slug} role={role} />
       </HydrateClient>
